@@ -36,12 +36,13 @@ uci set system.@system[0].hostname='OpenWrt'
 uci set system.@system[0].zonename='Asia/Kuala_Lumpur'
 uci set system.@system[0].timezone='<+08>-8'
 uci del system.ntp.server
-uci add_list system.ntp.server='ntp1.sirim.my'
-uci add_list system.ntp.server='ntp2.sirim.my'
+uci add_list system.ntp.server='202.185.190.216' # uci add_list system.ntp.server='ntp1.sirim.my'
+uci add_list system.ntp.server='202.185.190.217' # uci add_list system.ntp.server='ntp2.sirim.my'
 uci commit system
 
 # /etc/config/network
-# uci set network.globals.packet_steering='2' # set packet steering to "Enabled (all CPUs)"
+uci set network.globals.packet_steering='2' # set packet steering to "Enabled (all CPUs)"
+uci set network.globals.steering_flows='128' # set Steering flows (RPS): "128 (suggested)"
 # uci -q delete network.globals.ula_prefix # testing
 uci del network.lan.ipaddr
 uci add_list network.lan.ipaddr="$lan_ip/24"
@@ -102,7 +103,7 @@ uci set wireless.@wifi-iface[$band2g].ssid="${ssid}-2.4G@unifi"
 uci set wireless.@wifi-iface[$band2g].encryption='psk2'
 uci set wireless.@wifi-iface[$band2g].key="$ssid_key"
 uci set wireless.@wifi-iface[$band2g].wpa_group_rekey='86400'
-uci set wireless.@wifi-iface[$band2g].multicast_to_unicast_all='1'
+# uci set wireless.@wifi-iface[$band2g].multicast_to_unicast_all='1'
 
 uci set wireless.@wifi-device[$band5g].country='MY'
 uci set wireless.@wifi-device[$band5g].disabled='0'
@@ -117,13 +118,13 @@ uci set wireless.@wifi-iface[$band5g].encryption='psk2'
 uci set wireless.@wifi-iface[$band5g].key="$ssid_key"
 uci set wireless.@wifi-iface[$band5g].wds='1'
 uci set wireless.@wifi-iface[$band5g].wpa_group_rekey='86400'
-uci set wireless.@wifi-iface[$band5g].multicast_to_unicast_all='1'
-
+# uci set wireless.@wifi-iface[$band5g].multicast_to_unicast_all='1'
 uci commit wireless
+wifi reload
 
 # /etc/config/dhcp
-uci del dhcp.lan.ra_slaac
-uci set dhcp.lan.ra_preference='medium'
+# uci del dhcp.lan.ra_slaac
+# uci set dhcp.lan.ra_preference='medium'
 uci add_list dhcp.@dnsmasq[0].rebind_domain='dns.msftncsi.com' # whitelist dns.msftncsi.com (Windows Network Connectivity Status Indicator)
 uci commit dhcp
 
@@ -190,10 +191,10 @@ EOF
 touch /etc/profile.d/apk-cheatsheet.hush
 
 # static leases
-uci add dhcp host
-uci set dhcp.@host[-1].name='tizentube'
-uci add_list dhcp.@host[-1].mac='F0:70:4F:68:33:96'
-uci commit dhcp
-service dnsmasq restart
+# uci add dhcp host
+# uci set dhcp.@host[-1].name='tizentube'
+# uci add_list dhcp.@host[-1].mac='F0:70:4F:68:33:96'
+# uci commit dhcp
+# service dnsmasq restart
 
 echo "All done!"
