@@ -1122,7 +1122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 1. Setup UI and Github Link
     updateTokenUI();
 
-    // Enrich older saves (plain-string tokens) with login/avatar/scopes/expiry so the chip can show the username
+    // Enrich older saves (plain-string tokens) with login/avatar/expiry so the chip can show the username
     try {
         const stored = readStoredToken();
         if (stored && (!stored.login || !("avatar" in stored))) {
@@ -1153,6 +1153,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const { owner, repo, branch } = await fetchRepo();
     document.getElementById("repoUrl").href = `https://github.com/${owner}/${repo}/tree/${branch}/files/etc/uci-defaults`;
+    const tokenRepoName = document.getElementById("tokenRepoName");
+    if (tokenRepoName) tokenRepoName.textContent = repo;
 
     // 2. Fetch independent dropdown data first (Versions and Scripts)
     const versionsPromise = fetchOpenWrtVersions();
@@ -1560,7 +1562,7 @@ function writeStoredToken(info) {
 
 function getToken() {
     const info = readStoredToken();
-    return info && info.token ? info.token : null;
+    return info && info.token && info.token.startsWith("github_pat_") ? info.token : null;
 }
 
 function maskToken(token) {
@@ -1600,16 +1602,16 @@ async function verifyToken(token) {
     if (!res.ok) return { ok: false, reason: `GitHub responded with ${res.status}. Try again.` };
 
     const user = await res.json().catch(() => ({}));
-    const scopes = (res.headers.get("x-oauth-scopes") || "").split(",").map(s => s.trim()).filter(Boolean);
+    // Classic PATs return an x-oauth-scopes header; fine-grained PATs do not.
+    // Only fine-grained tokens are supported.
+    if (res.headers.get("x-oauth-scopes") !== null) {
+        return { ok: false, reason: "Classic tokens are no longer supported. Create a fine-grained token with Actions: Read & write." };
+    }
     const expiresRaw = res.headers.get("x-oauth-token-expiration");
     let expires = null;
     if (expiresRaw) {
         const d = new Date(expiresRaw);
         if (!isNaN(d)) expires = d.toISOString();
-    }
-
-    if (scopes.length && !scopes.includes("repo") && !scopes.includes("public_repo")) {
-        return { ok: false, reason: `Token is missing the 'repo' scope (has: ${scopes.join(", ")}).` };
     }
 
     const { owner, repo } = await fetchRepo();
@@ -1623,11 +1625,16 @@ async function verifyToken(token) {
     if (wfRes.status === 403) return { ok: false, reason: `Token has no Actions access to ${owner}/${repo} (needs Actions: Read & write).` };
     if (!wfRes.ok) return { ok: false, reason: `Could not verify Actions access (${wfRes.status}).` };
 
-    return { ok: true, login: user.login || "GitHub user", avatar_url: user.avatar_url || null, scopes, expires, fineGrained: !scopes.length };
+    return { ok: true, login: user.login || "GitHub user", avatar_url: user.avatar_url || null, scopes: [], expires, fineGrained: true };
 }
 
 function updateTokenUI() {
-    const info = readStoredToken();
+    let info = readStoredToken();
+    // Classic tokens are unsupported: drop any that predate this change.
+    if (info && !info.token.startsWith("github_pat_")) {
+        localStorage.removeItem(TOKEN_KEY);
+        info = null;
+    }
     const state = tokenExpiryState(info);
 
     const label = document.getElementById("tokenChipLabel");
@@ -1677,12 +1684,9 @@ function updateTokenUI() {
             document.getElementById("tokenInfoLogin").textContent = info.login || "Token saved";
             document.getElementById("tokenInfoMask").textContent = maskToken(info.token);
             const editLink = document.getElementById("tokenEditLink");
-            if (editLink) editLink.href = info.token.startsWith("github_pat_")
-                ? "https://github.com/settings/personal-access-tokens"
-                : "https://github.com/settings/tokens";
+            if (editLink) editLink.href = "https://github.com/settings/personal-access-tokens";
             const bits = [];
-            if (info.scopes && info.scopes.length) bits.push("Scopes: " + info.scopes.join(", "));
-            else bits.push("Repo Actions access verified");
+            bits.push("Actions access verified");
             if (info.saved_at) bits.push("Saved " + new Date(info.saved_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }));
             document.getElementById("tokenInfoMeta").textContent = bits.join(" · ");
         } else {
@@ -1744,7 +1748,7 @@ async function saveToken() {
     const token = (input.value || "").trim();
 
     if (!token) return setTokenStatus("error", "Paste a token first.");
-    if (!/^(gh[pousr]_|github_pat_)/.test(token)) return setTokenStatus("error", "Doesn't look like a GitHub token (expected ghp_… or github_pat_…).");
+    if (!/^github_pat_/.test(token)) return setTokenStatus("error", "Doesn't look like a fine-grained token (expected github_pat_…).");
 
     btn.disabled = true;
     setTokenStatus("info", "Verifying with GitHub…");

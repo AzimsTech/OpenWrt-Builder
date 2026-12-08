@@ -50,7 +50,7 @@
                         <code id="tokenInfoMask" class="text-[11px] font-mono text-on-surface-variant"></code>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <a id="tokenEditLink" href="https://github.com/settings/tokens" target="_blank" rel="noopener" class="m3-btn h-7 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 border border-outline-variant/20">
+                        <a id="tokenEditLink" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" class="m3-btn h-7 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 border border-outline-variant/20">
                             <span class="material-symbols-outlined text-sm">edit</span> Edit
                         </a>
                         <button type="button" onclick="clearToken()" class="m3-btn h-7 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 border border-outline-variant/20">
@@ -68,16 +68,24 @@
 
             <div id="tokenCreateSection" class="flex flex-col gap-2">
                 <p class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">1 · Create a token</p>
-                <button type="button" onclick="window.open('https://github.com/settings/tokens/new?scopes=repo&amp;description=OpenWrt-Builder%20Image%20Builder', '_blank')" class="m3-btn w-max h-9 px-4 bg-surface-container-highest text-on-surface rounded-full font-semibold text-sm flex items-center gap-2 border border-outline-variant/20">
-                    <span class="material-symbols-outlined text-[18px]">add_task</span> Create classic token
+                <button type="button" onclick="window.open('https://github.com/settings/personal-access-tokens/new?name=OpenWrt-Builder%20Image%20Builder&amp;description=Dispatch%20OpenWrt%20builds%20and%20read%20their%20results&amp;expires_in=30&amp;actions=write', '_blank')" class="m3-btn w-max h-9 px-4 bg-surface-container-highest text-on-surface rounded-full font-semibold text-sm flex items-center gap-2 border border-outline-variant/20">
+                    <span class="material-symbols-outlined text-[18px]">add_task</span> Create fine-grained token
                 </button>
-                <p class="text-[11px] text-on-surface-variant">Only the <code class="text-primary">repo</code> scope is needed to dispatch builds and read releases. Fine-grained tokens work too: restrict access to this repository and grant <b>Actions: Read &amp; write</b>.</p>
+                <p class="text-[11px] text-on-surface-variant flex flex-wrap items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 bg-tertiary/15 text-tertiary font-label text-[9px] font-bold uppercase tracking-wider">
+                        <span class="material-symbols-outlined text-[12px] leading-none">task_alt</span> Recommended
+                    </span>
+                    <span>
+                        Set <b class="text-on-surface">Repository access</b> → <i>Only select repositories</i> →
+                        <span id="tokenRepoName" class="font-semibold text-on-surface">this repo</span>.
+                    </span>
+                </p>
             </div>
 
             <div id="tokenPasteSection" class="flex flex-col gap-2">
                 <p class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">2 · Paste &amp; verify</p>
                 <div class="flex gap-2 items-center">
-                    <input type="password" id="tokenInput" placeholder="ghp_… or github_pat_…" autocomplete="off" class="flex-1 min-w-0 bg-surface-container-highest border border-outline-variant/20 rounded-lg h-9 px-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/50 transition-shadow">
+                    <input type="password" id="tokenInput" placeholder="github_pat_…" autocomplete="off" class="flex-1 min-w-0 bg-surface-container-highest border border-outline-variant/20 rounded-lg h-9 px-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/50 transition-shadow">
                     <button type="button" id="tokenSaveBtn" onclick="saveToken()" class="m3-btn h-9 px-4 bg-primary text-on-primary rounded-full font-semibold text-sm flex items-center gap-2 shrink-0">
                         <span class="material-symbols-outlined text-[18px]">done_all</span> Save &amp; Verify
                     </button>
