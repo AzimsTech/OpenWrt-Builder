@@ -1,5 +1,10 @@
 #!/bin/sh
 
+# WARNING: This file is part of a PUBLIC repository and is baked into
+# publicly downloadable firmware. Never add real credentials here
+# (root password, Wi-Fi PSK, PPPoE login, private keys, tokens).
+# Configure sensitive settings on the router after flashing.
+
 # trace script output for debugging purposes
 set -x
 exec > /tmp/uci-defaults.log 2>&1
@@ -7,18 +12,8 @@ exec > /tmp/uci-defaults.log 2>&1
 # checks: ensure scripts don't overwrite custom settings
 [ "$(uci -q get system.@system[0].zonename)" = "Asia/Kuala_Lumpur" ] && exit 0
 
-# root_password=""
 lan_ip='192.168.0.1'
-# ssid="OpenWrt"
-# ssid_key="12345678"
-# pppoe_name=""
-# pppoe_key=""
-# ssh_pubkey=""
-
-# root passwd
-if [ -n "$root_password" ]; then
-  (echo "$root_password"; sleep 1; echo "$root_password") | passwd > /dev/null
-fi
+ssh_pubkey="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJYRBSrVfATzI36Zmb33egc9B9QqVfG7Xa1U2iMFEC1Q azimstech@CometLake-PC"
 
 # ssh public key
 if [ -n "$ssh_pubkey" ]; then
@@ -61,8 +56,6 @@ uci set network.lan.hostname="`uci get system.@system[0].hostname`"
 
 uci set network.wan.proto='pppoe'
 uci set network.wan.device='wan.500'
-uci set network.wan.username="$pppoe_name"
-uci set network.wan.password="$pppoe_key"
 uci set network.wan.ipv6='1'
 uci set network.wan.peerdns='0'
 
@@ -99,9 +92,7 @@ uci set wireless.@wifi-device[$band2g].channels='1 6 11'
 
 uci set wireless.@wifi-iface[$band2g].mode='ap'
 uci set wireless.@wifi-iface[$band2g].disabled='0'
-uci set wireless.@wifi-iface[$band2g].ssid="${ssid}-2.4G@unifi"
-uci set wireless.@wifi-iface[$band2g].encryption='psk2'
-uci set wireless.@wifi-iface[$band2g].key="$ssid_key"
+uci set wireless.@wifi-iface[$band2g].encryption='none'
 uci set wireless.@wifi-iface[$band2g].wpa_group_rekey='86400'
 # uci set wireless.@wifi-iface[$band2g].multicast_to_unicast_all='1'
 
@@ -113,9 +104,7 @@ uci set wireless.@wifi-device[$band5g].acs_exclude_dfs='1'
 
 uci set wireless.@wifi-iface[$band5g].mode='ap'
 uci set wireless.@wifi-iface[$band5g].disabled='0'
-uci set wireless.@wifi-iface[$band5g].ssid="${ssid}-5G@unifi"
-uci set wireless.@wifi-iface[$band5g].encryption='psk2'
-uci set wireless.@wifi-iface[$band5g].key="$ssid_key"
+uci set wireless.@wifi-iface[$band5g].encryption='none'
 uci set wireless.@wifi-iface[$band5g].wds='1'
 uci set wireless.@wifi-iface[$band5g].wpa_group_rekey='86400'
 # uci set wireless.@wifi-iface[$band5g].multicast_to_unicast_all='1'

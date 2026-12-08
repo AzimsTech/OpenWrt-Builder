@@ -33,21 +33,4 @@ else
     rm -f "$UCI_DIR"/* 2>/dev/null || true
 fi
 
-# 3. Inject Secrets (if a script is selected)
-if [ -n "$SELECTED_SCRIPT" ] && [ -f "$UCI_DIR/$SELECTED_SCRIPT" ]; then
-    echo "Injecting secrets into $SELECTED_SCRIPT..."
-    
-    # We use environment variables for secrets so they don't get logged in the command history
-    sed -i \
-        -e "s/^# ssid=\".*\"/ssid=\"${SECRET_WLAN_NAME}\"/" \
-        -e "s/^# ssid_key=\".*\"/ssid_key=\"${SECRET_WLAN_PASS}\"/" \
-        -e "s/^# root_password=\".*\"/root_password=\"${SECRET_ROOT_PASS}\"/" \
-        -e "s/^# pppoe_name=\".*\"/pppoe_name=\"${SECRET_PPPOE_NAME}\"/" \
-        -e "s/^# pppoe_key=\".*\"/pppoe_key=\"${SECRET_PPPOE_PASS}\"/" \
-        -e "s/^# ssh_pubkey=\".*\"/ssh_pubkey=\"${SECRET_SSH_PUBKEY}\"/" \
-        "$UCI_DIR/$SELECTED_SCRIPT"
-        
-    echo "Secrets injected successfully."
-fi
-
 echo "=== Preparation Complete ==="
