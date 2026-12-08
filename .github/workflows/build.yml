@@ -38,9 +38,41 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    # Pass dispatch inputs through env vars instead of interpolating them into
+    # `run:` scripts. Interpolating ${{ github.event.inputs.* }} into shell lets
+    # a crafted input execute arbitrary commands on the runner.
+    env:
+      IN_MODEL: ${{ github.event.inputs.model }}
+      IN_TARGET: ${{ github.event.inputs.target }}
+      IN_VERSION: ${{ github.event.inputs.version }}
+      IN_PACKAGES: ${{ github.event.inputs.packages }}
+      IN_DEVICE_PACKAGES: ${{ github.event.inputs.device_packages }}
+      IN_DISABLED_SERVICES: ${{ github.event.inputs.disabled_services }}
+      IN_SCRIPTS: ${{ github.event.inputs.scripts }}
+      IN_SHARE_URL: ${{ github.event.inputs.share_url }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Do not leave GITHUB_TOKEN in .git/config, where any build script
+          # could read it.
+          persist-credentials: false
+
+      - name: Validate inputs
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+
+          for name in IN_MODEL IN_TARGET IN_VERSION IN_PACKAGES IN_DEVICE_PACKAGES IN_DISABLED_SERVICES IN_SCRIPTS IN_SHARE_URL; do
+            value="${!name}"
+            case "$value" in
+              *$'\n'*|*$'\r'*) fail "Input $name must be a single line." ;;
+            esac
+          done
+
+          if [ -n "$IN_SCRIPTS" ] && [ "$IN_SCRIPTS" != "$(basename -- "$IN_SCRIPTS")" ]; then
+            fail "Input scripts must be a plain file name."
+          fi
 
       - name: Cache build dependencies
         uses: awalsh128/cache-apt-pkgs-action@latest
@@ -51,40 +83,17 @@ jobs:
       - name: Prepare Build Environment (Scripts)
         run: |
           chmod +x ./prepare_build.sh
-          ./prepare_build.sh "${{ github.event.inputs.scripts }}"
+          ./prepare_build.sh "$IN_SCRIPTS"
         env:
-          # Custom script content
+          # Custom script content is read from an env var, never interpolated
+          # into the shell.
           CUSTOM_SCRIPT_CONTENT: ${{ github.event.inputs.customScripts }}
-          
-      - name: Set SCRIPT environment variable for later steps
-        if: ${{ github.event.inputs.scripts }}
-        run: echo "SCRIPT=${{ github.event.inputs.scripts }}" >> $GITHUB_ENV
-
-      - name: Create build configuration
-        run: |
-          # Create input configuration file
-          cat <<EOF > input_config
-          openwrt_version=${{ github.event.inputs.version }}
-          packages=${{ github.event.inputs.packages }}
-          device_packages=${{ github.event.inputs.device_packages }}
-          files=files
-          profile=${{ github.event.inputs.model }}
-          target=${{ github.event.inputs.target }}
-          EOF
-
-          # Add disabled services if specified
-          if [ -n "${{ github.event.inputs.disabled_services }}" ]; then
-            echo "disabled_services=${{ github.event.inputs.disabled_services }}" >> input_config
-          fi
-
-          # Export configuration to environment
-          cat input_config >> $GITHUB_ENV
 
       - name: Fetch version buildinfo
         id: fetch_version_buildinfo
         run: |
-          version="${{ env.openwrt_version }}"
-          target="${{ env.target }}"
+          version="$IN_VERSION"
+          target="$IN_TARGET"
 
           # Construct URL based on version
           if [[ $version == "SNAPSHOT" ]]; then
@@ -93,18 +102,18 @@ jobs:
             url="https://downloads.openwrt.org/releases/${version}/targets/${target}/version.buildinfo"
           fi
 
-          wget $url
-          echo "version_buildinfo=$(cat version.buildinfo)" >> $GITHUB_ENV
+          wget "$url"
+          echo "version_buildinfo=$(head -n1 version.buildinfo)" >> "$GITHUB_ENV"
 
           # Extract 7-character commit hash directly from file
           # Format: r28784-155eea44e7 -> 155eea4
-          commit_hash=$(cat version.buildinfo | sed 's/.*-//' | cut -c1-7)
-          echo "commit_hash=$commit_hash" >> $GITHUB_ENV
+          commit_hash=$(head -n1 version.buildinfo | sed 's/.*-//' | cut -c1-7)
+          echo "commit_hash=$commit_hash" >> "$GITHUB_ENV"
 
           # Extract revision number
           # Format: r28784-155eea44e7 -> r28784
-          revision_number=$(cat version.buildinfo | sed 's/-.*//')
-          echo "revision_number=$revision_number" >> $GITHUB_ENV
+          revision_number=$(head -n1 version.buildinfo | sed 's/-.*//')
+          echo "revision_number=$revision_number" >> "$GITHUB_ENV"
 
       - name: Cache OpenWrt Image Builder
         id: cache-openwrt
@@ -112,55 +121,54 @@ jobs:
         uses: actions/cache@v4
         with:
           path: openwrt-imagebuilder-*.tar.*
-          key: openwrt-imagebuilder-${{ env.openwrt_version }}-${{ env.target }}-${{ env.commit_hash }}
+          key: openwrt-imagebuilder-${{ env.IN_VERSION }}-${{ env.IN_TARGET }}-${{ env.commit_hash }}
 
       - name: Download OpenWrt Image Builder
         if: steps.cache-openwrt.outputs.cache-hit != 'true'
         run: |
-          version_path=$([ "${{ github.event.inputs.version }}" = "SNAPSHOT" ] && echo snapshots || echo "releases/${{ github.event.inputs.version }}")
+          version_path=$([ "$IN_VERSION" = "SNAPSHOT" ] && echo snapshots || echo "releases/$IN_VERSION")
           chmod +x ./setup.sh
-          TARGET=${{ env.target }} \
-          VERSION_PATH=${version_path} ./setup.sh
+          TARGET="$IN_TARGET" \
+          VERSION_PATH="$version_path" ./setup.sh
 
       - name: Build OpenWrt image
         continue-on-error: true
         run: |
           tar xf openwrt-imagebuilder-*.tar.* --strip=1 --no-same-owner -C .
           make image \
-            PROFILE="${{ env.profile }}" \
-            PACKAGES="${{ env.packages }} ${{ env.device_packages }}" \
-            FILES="${{ env.files }}" \
-            DISABLED_SERVICES="${{ env.disabled_services }}"
+            PROFILE="$IN_MODEL" \
+            PACKAGES="$IN_PACKAGES $IN_DEVICE_PACKAGES" \
+            FILES="files" \
+            DISABLED_SERVICES="$IN_DISABLED_SERVICES"
 
       - name: Generate build information
         run: |
           # Format variables for display
-          scripts="${{ env.SCRIPT != '' && env.SCRIPT || 'false' }}"
-          disabled_services="${{ env.disabled_services != '' && env.disabled_services || 'false' }}"
-          packages="${{ env.packages != '' && env.packages || 'none' }}"
-          device_packages="${{ env.device_packages != '' && env.device_packages || 'none' }}"
+          scripts="${IN_SCRIPTS:-false}"
+          disabled_services="${IN_DISABLED_SERVICES:-false}"
+          packages="${IN_PACKAGES:-none}"
+          device_packages="${IN_DEVICE_PACKAGES:-none}"
 
           # Find target directory
           target_dir=$(find bin/targets/*/*/ -type d -print -quit)
-          echo "image_path=$target_dir" >> $GITHUB_ENV
+          echo "image_path=$target_dir" >> "$GITHUB_ENV"
 
-          # Extract version code from profiles.json 
-          version_code=$(grep -o '"version_code":"[^"]*"' $target_dir/profiles.json | awk -F: '{print $2}' | tr -d '"')
+          # Extract version code from profiles.json
+          version_code=$(grep -o '"version_code":"[^"]*"' "$target_dir/profiles.json" | awk -F: '{print $2}' | tr -d '"')
 
           # Use GitHub Actions environment variables
           GITHUB_REPO="${GITHUB_REPOSITORY}"
-          RELEASE_TAG="${{ env.revision_number }}-${{ github.event.inputs.model }}"
-          SHARE_URL="${{ github.event.inputs.share_url }}"
-
+          RELEASE_TAG="${revision_number}-${IN_MODEL}"
+          SHARE_URL="${IN_SHARE_URL}"
 
           # Format display variables
           packages_display=$(printf "\`%s\` " $packages)
           device_packages_display=$(printf "\`%s\` " $device_packages)
           disabled_services_display=$(printf "\`%s\` " $disabled_services)
-          
+
           # Generate checksums table first
           checksums_table=$(awk -v repo="$GITHUB_REPO" -v tag="$RELEASE_TAG" '$2 !~ /\// && $2 ~ /(sysupgrade|factory|recovery|sdcard|combined)/ {
-            gsub(/\*/, "", $2); 
+            gsub(/\*/, "", $2);
             printf "| `%s`<br>[%s](https://github.com/%s/releases/download/%s/%s) |\n", $1, $2, repo, tag, $2
           }' "$target_dir/sha256sums")
 
@@ -168,20 +176,20 @@ jobs:
           cat > build_info.md <<EOF
           ## 💡 Custom OpenWrt Build Information
 
-          - **OpenWrt Version**: \`${{ env.openwrt_version }}\`
-          - **Target**: \`${{ env.target }}\`
-          - **Profile**: \`${{ env.profile }}\`
+          - **OpenWrt Version**: \`${IN_VERSION}\`
+          - **Target**: \`${IN_TARGET}\`
+          - **Profile**: \`${IN_MODEL}\`
           - **Extra Packages**: ${packages_display}
           - **Device Packages**: ${device_packages_display}
           - **Disabled Services**: ${disabled_services_display}
           - **Version Code**: \`${version_code}\`
-          - **Commit hash**: [${{ env.commit_hash }}](https://git.openwrt.org/?p=openwrt/openwrt.git;a=shortlog;h=${{ env.commit_hash }}) <a href="https://github.com/openwrt/openwrt/commits/${{ env.commit_hash }}"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/github/white" /><img src="https://cdn.simpleicons.org/github/black" width="14" height="14" alt="GitHub" /></picture></a>
+          - **Commit hash**: [${commit_hash}](https://git.openwrt.org/?p=openwrt/openwrt.git;a=shortlog;h=${commit_hash}) <a href="https://github.com/openwrt/openwrt/commits/${commit_hash}"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.simpleicons.org/github/white" /><img src="https://cdn.simpleicons.org/github/black" width="14" height="14" alt="GitHub" /></picture></a>
           - **UCI Defaults Scripts**: \`${scripts}\`
 
           ### 🔗 Rebuild Configuration
-          
+
           Click to rebuild with the same settings:
-          
+
           [\`🔄 Rebuild with this config\`](${SHARE_URL})
 
           -----
@@ -194,8 +202,8 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.event.inputs.model }}-${{ env.openwrt_version }}-${{ env.commit_hash }}
-          tag_name: ${{ env.revision_number }}-${{ github.event.inputs.model }}
+          name: ${{ env.IN_MODEL }}-${{ env.IN_VERSION }}-${{ env.commit_hash }}
+          tag_name: ${{ env.revision_number }}-${{ env.IN_MODEL }}
           body_path: build_info.md
           files: ${{ env.image_path }}/*
           make_latest: true
