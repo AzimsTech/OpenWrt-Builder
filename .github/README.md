@@ -11,6 +11,9 @@
 
 Build OpenWrt images using the Image Builder in GitHub Actions online.
 
+> [!WARNING]
+> This repository and its releases are **public**. Scripts in `files/etc/uci-defaults/` are baked into the firmware image and published, and workflow inputs are stored in public run metadata. **Never commit or pass real credentials** — root password, Wi-Fi PSK, PPPoE login, private keys, or tokens. Configure sensitive settings on the router *after* flashing instead.
+
 ## Features
 
 - 🌐 **Web Interface** - OpenWrt Image Builder frontends via GitHub Pages
@@ -30,58 +33,15 @@ Build OpenWrt images using the Image Builder in GitHub Actions online.
 3. OpenWrt ImageBuilder downloads and configures
 4. Firmware image is compiled and uploaded to GitHub Releases
 
-## Repository Secrets 
+## SSH Public Key (optional)
 
-This repo can use the following secrets, which may be set in the repository (**Settings** → **Secrets and variables** → **Actions**) to automatically populate variables in configuration files located in `files/etc/uci-defaults` directory:
-
-```shell
-.
-├── files
-│   └── etc
-│       └── uci-defaults
-│           ├── script1
-│           ├── script2
-│           └── script3
-├── ... 
-```
-
-### Secret Variables Mapping
-
-| **Secret Name** | **Variable Name** | **Description**                              | **Example** |
-| --------------- | ----------------- | -------------------------------------------- | ----------- |
-| `ROOT_PASS`     | `root_password`   | Administrator (root) password for the router | root        |
-| `WLAN_NAME`     | `ssid`            | Wireless network SSID                        | OpenWrt     |
-| `WLAN_PASS`     | `ssid_key`        | Wireless network password                    | 12345678    |
-| `PPPOE_NAME`    | `pppoe_name`      | PPPoE username                               | username    |
-| `PPPOE_PASS`    | `pppoe_key`       | PPPoE password                               | password    |
-| `SSH_PUBKEY`    | `ssh_pubkey`      | SSH public key for passwordless login                | ssh-ed25519 AAA... |
-
-### Example
-
-**Before:**
-
+The workflow does not inject any credentials. To enable key-based SSH login, add your **public** key directly to the `ssh_pubkey` variable in the selected script under `files/etc/uci-defaults`:
 
 ```sh
-# files/etc/uci-defaults/99-custom
-# root_password=""
-# ssid=""
-# ssid_key=""
-# pppoe_name=""
-# pppoe_key=""
-# ssh_pubkey=""
+ssh_pubkey="ssh-ed25519 AAA... you@host"
 ```
 
-**After:**
-
-```sh
-# files/etc/uci-defaults/99-custom
-root_password="root"
-ssid="OpenWrt"
-ssid_key="12345678"
-pppoe_name="username"
-pppoe_key="password"
-ssh_pubkey="ssh-ed25519 AAA..."
-```
+A public key is safe to commit — only the matching private key can log in.
 
 ## License
 
