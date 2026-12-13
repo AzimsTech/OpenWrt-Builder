@@ -50,6 +50,7 @@ jobs:
       IN_DISABLED_SERVICES: ${{ github.event.inputs.disabled_services }}
       IN_SCRIPTS: ${{ github.event.inputs.scripts }}
       IN_SHARE_URL: ${{ github.event.inputs.share_url }}
+      UPSTREAM_URL: https://mirror-03.infra.openwrt.org
 
     steps:
       - name: Checkout repository
@@ -78,7 +79,7 @@ jobs:
         uses: awalsh128/cache-apt-pkgs-action@latest
         with:
           packages: build-essential file libncurses-dev zlib1g-dev gawk git gettext libssl-dev xsltproc rsync wget unzip python3 python3-distutils aria2
-          version: 1.0
+          version: 1.1
 
       - name: Prepare Build Environment (Scripts)
         run: |
