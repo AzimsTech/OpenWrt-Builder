@@ -22,7 +22,13 @@ if [ -z "$file_name" ]; then
 fi
 
 # download imagebuilder/sdk archive
-wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"
+aria2c -x 8 -s 8 -k 8M \
+	--file-allocation=none \
+	--disable-ipv6=true \
+	--max-tries=5 --retry-wait=2 \
+	--connect-timeout=15 --timeout=60 \
+	--summary-interval=15 \
+	"$FILE_HOST/$DOWNLOAD_PATH/$file_name"
 
 # shrink checksum file to single desired file and verify downloaded archive
 grep "$file_name" sha256sums > sha256sums_min
