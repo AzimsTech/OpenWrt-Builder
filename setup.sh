@@ -1,8 +1,5 @@
 set -e
 
-# Mark the key as fully trusted by its official fingerprint
-echo "8A8BC12F46B836C0F9CDB36F1D53D1877742E911:6:" | gpg --batch --import-ownertrust
-
 # the inputs:
 TARGET="${TARGET:-x86/64}"
 VERSION_PATH="${VERSION_PATH:-snapshots}"
@@ -19,8 +16,13 @@ gpg --with-fingerprint --verify sha256sums.asc sha256sums
 # determine archive name
 file_name="$(grep "$DOWNLOAD_FILE" sha256sums | cut -d "*" -f 2)"
 
-# download imagebuilder/sdk archive with parallel connections
-aria2c -x 16 -s 16 -k 1M "$FILE_HOST/$DOWNLOAD_PATH/$file_name"
+if [ -z "$file_name" ]; then
+	echo "No file matching '$DOWNLOAD_FILE' found in sha256sums" >&2
+	exit 1
+fi
+
+# download imagebuilder/sdk archive
+wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"
 
 # shrink checksum file to single desired file and verify downloaded archive
 grep "$file_name" sha256sums > sha256sums_min
