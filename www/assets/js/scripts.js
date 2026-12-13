@@ -66,26 +66,16 @@ async function fetchModelsForVersion(version) {
     }));
 }
 
-async function fetchAvailableScripts(owner, repo, branch) {
-    const cacheKey = `scriptDir_${owner}_${repo}`;
-    const cached = localStorage.getItem(cacheKey);
-    const headers = {};
-    if (cached) {
-        const { etag } = JSON.parse(cached);
-        if (etag) headers["If-None-Match"] = etag;
+// Built by scripts/generate-manifest.mjs
+async function fetchAvailableScripts() {
+    try {
+        const response = await fetch("scripts.json", { cache: "no-cache" });
+        if (!response.ok) return [];
+        const data = await response.json();
+        return Array.isArray(data) ? data : [];
+    } catch (e) {
+        return [];
     }
-
-    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/files/etc/uci-defaults?ref=${branch}`;
-    const response = await fetch(apiUrl, { headers });
-    if (response.status === 304 && cached) {
-        return JSON.parse(cached).data;
-    }
-    if (!response.ok) return [];
-    const data = await response.json();
-    const etag = response.headers.get("ETag");
-    const scripts = data.filter(item => item.type === 'file').map(item => item.name);
-    localStorage.setItem(cacheKey, JSON.stringify({ data: scripts, etag }));
-    return scripts;
 }
 
 async function fetchBuildInfo(target, version, profileId) {
@@ -1158,7 +1148,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // 2. Fetch independent dropdown data first (Versions and Scripts)
     const versionsPromise = fetchOpenWrtVersions();
-    const scriptsPromise = fetchAvailableScripts(owner, repo, branch);
+    const scriptsPromise = fetchAvailableScripts();
 
     const [versions, scripts] = await Promise.all([versionsPromise, scriptsPromise]);
 
