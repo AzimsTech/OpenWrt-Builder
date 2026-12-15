@@ -75,11 +75,19 @@ jobs:
             fail "Input scripts must be a plain file name."
           fi
 
+      - name: Record runner image for the apt cache key
+        run: |
+          # The action's cache key does not include the runner image, so a cache
+          # saved on an older ubuntu-latest image could be restored after an
+          # image update. Fold the image identifiers into the `version`
+          # namespace. ImageOS/ImageVersion are set by GitHub-hosted runners.
+          echo "APT_CACHE_IMAGE=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+
       - name: Cache build dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v2
+        uses: awalsh128/cache-apt-pkgs-action@v2.0.4
         with:
-          packages: build-essential file libncurses-dev zlib1g-dev gawk git gettext libssl-dev xsltproc rsync wget unzip python3 python3-distutils aria2
-          version: 1.1
+          packages: bzip2 unzip g++ gawk gcc git glibc-source libncurses-dev make aria2 wget gnupg
+          version: 1.1-${{ env.APT_CACHE_IMAGE }}
 
       - name: Prepare Build Environment (Scripts)
         run: |
