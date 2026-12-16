@@ -1487,6 +1487,18 @@ async function copySha(btn) {
     } catch (e) { /* clipboard unavailable */ }
 }
 
+async function copyUpgradeCommand(btn) {
+    const url = btn.dataset.url || "";
+    const hash = btn.dataset.sha || "";
+    const cmd = `U="${url}"; H="${hash}"; F=/tmp/fw.bin; wget -O "$F" "$U" && echo "$H  $F" | sha256sum -c - && sysupgrade -v "$F"`;
+    try {
+        await navigator.clipboard.writeText(cmd);
+        const prev = btn.textContent;
+        btn.textContent = "copied";
+        setTimeout(() => { btn.textContent = prev; }, 1500);
+    } catch (e) { /* clipboard unavailable */ }
+}
+
 async function loadBuildResult(owner, repo) {
     const box = document.getElementById("buildResult");
     const filesBox = document.getElementById("buildResultFiles");
@@ -1514,14 +1526,19 @@ async function loadBuildResult(owner, repo) {
         while ((m = re.exec(release.body)) !== null) rows.push({ sha256: m[1], file: m[2], url: m[3] });
         if (!rows.length) return;
 
-        filesBox.innerHTML = rows.map(f => `
+        filesBox.innerHTML = rows.map(f => {
+            const isUpgradeImage = /(sysupgrade|combined)/i.test(f.file);
+            const upgradeBtn = isUpgradeImage ? `
+                    <button type="button" data-sha="${f.sha256}" data-url="${f.url}" onclick="copyUpgradeCommand(this)" title="Copy upgrade command" class="m3-btn h-5 px-1.5 rounded-md border border-outline-variant/20 text-[10px] text-on-surface-variant">upgrade</button>` : "";
+            return `
             <div class="flex items-center justify-between gap-2 bg-surface-container rounded-lg px-2.5 py-1.5 border border-outline-variant/10">
                 <a href="${f.url}" class="text-[11px] font-mono text-primary hover:underline truncate min-w-0">${f.file}</a>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <code title="${f.sha256}" class="text-[10px] font-mono text-on-surface-variant cursor-default">${f.sha256.slice(0, 16)}…</code>
-                    <button type="button" data-sha="${f.sha256}" onclick="copySha(this)" class="m3-btn h-5 px-1.5 rounded-md border border-outline-variant/20 text-[10px] text-on-surface-variant">copy</button>
+                    <button type="button" data-sha="${f.sha256}" onclick="copySha(this)" class="m3-btn h-5 px-1.5 rounded-md border border-outline-variant/20 text-[10px] text-on-surface-variant">copy</button>${upgradeBtn}
                 </div>
-            </div>`).join("");
+            </div>`;
+        }).join("");
 
         const releaseLink = document.getElementById("buildResultReleaseLink");
         if (releaseLink) releaseLink.href = release.html_url;
