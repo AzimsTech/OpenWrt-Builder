@@ -12,7 +12,7 @@ exec > /tmp/uci-defaults.log 2>&1
 # checks: ensure scripts don't overwrite custom settings
 [ "$(uci -q get system.@system[0].zonename)" = "Asia/Kuala_Lumpur" ] && exit 0
 
-lan_ip='192.168.0.2'
+lan_ip='10.0.0.2'
 ssh_pubkey="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJYRBSrVfATzI36Zmb33egc9B9QqVfG7Xa1U2iMFEC1Q azimstech@CometLake-PC"
 
 # ssh public key
