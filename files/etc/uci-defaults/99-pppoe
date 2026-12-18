@@ -39,8 +39,19 @@ uci commit system
 uci set network.globals.packet_steering='2' # set packet steering to "Enabled (all CPUs)"
 uci set network.globals.steering_flows='128' # set Steering flows (RPS): "128 (suggested)"
 # uci -q delete network.globals.ula_prefix # testing
-uci del network.lan.ipaddr
-uci add_list network.lan.ipaddr="$lan_ip/24"
+. /etc/openwrt_release 2>/dev/null
+
+uci -q delete network.lan.ipaddr
+
+major=${DISTRIB_RELEASE%%.*}
+
+# 25.x and newer (including SNAPSHOT) use CIDR notation
+if [ "$DISTRIB_RELEASE" = SNAPSHOT ] || [ "${major:-0}" -ge 25 ]; then
+    uci add_list network.lan.ipaddr="$lan_ip/24"
+else
+    uci set network.lan.ipaddr="$lan_ip"
+    uci set network.lan.netmask='255.255.255.0'
+fi
 uci set network.lan.ip6assign='64'
 uci set network.lan.hostname="`uci get system.@system[0].hostname`"
 

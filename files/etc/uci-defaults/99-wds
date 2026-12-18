@@ -54,8 +54,19 @@ service led restart
 
 # /etc/config/network
 sed -i "/option ula_prefix/s/^/# /" /etc/config/network # comment out ULA prefix
-uci del network.lan.ipaddr
-uci add_list network.lan.ipaddr="$lan_ip/24"
+. /etc/openwrt_release 2>/dev/null
+
+uci -q delete network.lan.ipaddr
+
+major=${DISTRIB_RELEASE%%.*}
+
+# 25.x and newer (including SNAPSHOT) use CIDR notation
+if [ "$DISTRIB_RELEASE" = SNAPSHOT ] || [ "${major:-0}" -ge 25 ]; then
+    uci add_list network.lan.ipaddr="$lan_ip/24"
+else
+    uci set network.lan.ipaddr="$lan_ip"
+    uci set network.lan.netmask='255.255.255.0'
+fi
 gateway=$(echo $lan_ip | sed 's/\.[0-9]*$/\.1/') # Extract network and set gateway to .1
 uci set network.lan.gateway="$gateway"
 uci add_list network.lan.dns="$gateway"
