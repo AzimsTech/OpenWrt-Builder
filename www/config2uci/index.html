@@ -39,7 +39,7 @@
                     <span class="material-symbols-outlined text-primary">description</span>
                     <h3 class="font-headline text-sm font-bold text-on-surface">Paste OpenWrt Config</h3>
                 </div>
-                <textarea id="configInput" class="flex-1 w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg p-2.5 text-sm font-mono text-on-surface resize-none focus-ring min-h-[220px]" placeholder="config system\n    option hostname 'OpenWrt'\n    option timezone 'UTC'"></textarea>
+                <textarea id="configInput" class="flex-1 w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg p-2.5 text-sm font-mono text-on-surface placeholder:text-outline resize-none focus-ring min-h-[220px]" placeholder="config system&#10;    option hostname 'OpenWrt'&#10;    option timezone 'UTC'"></textarea>
             </section>
 
             <section class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-3 shadow-[0_4px_20px_rgba(0,0,0,0.2)]">
@@ -47,7 +47,7 @@
                     <span class="material-symbols-outlined text-tertiary-dim">terminal</span>
                     <h3 class="font-headline text-sm font-bold text-on-surface">Generated Commands</h3>
                 </div>
-                <textarea id="uciOutput" readonly class="flex-1 w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg p-2.5 text-sm font-mono text-on-surface-variant resize-none focus-ring min-h-[220px]" placeholder="uci set system.@system[0].hostname='OpenWrt'..."></textarea>
+                <textarea id="uciOutput" readonly class="flex-1 w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg p-2.5 text-sm font-mono text-on-surface-variant placeholder:text-outline resize-none focus-ring min-h-[220px]" placeholder="uci set system.@system[0].hostname='OpenWrt'..."></textarea>
             </section>
         </div>
         
