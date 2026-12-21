@@ -122,6 +122,23 @@ m-button::part(button) {
     white-space: nowrap;
 }
 
+/* Keep slotted content vertically centered (the default line box adds descender space). */
+m-button::part(text) {
+    display: inline-flex;
+    align-items: center;
+}
+
+m-button.m-btn-block {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+
+m-button.m-btn-block::part(button) {
+    width: 100%;
+    padding: 0 12px;
+}
+
 m-button.m-btn-icon::part(button) {
     width: 32px;
     min-width: 32px;
@@ -144,6 +161,11 @@ m-button.m-btn-tiny::part(button) {
     line-height: 14px;
 }
 
+/* 10px lowercase labels sit low from Inter's font metrics; nudge onto the optical center. */
+m-button.m-btn-tiny::part(text) {
+    transform: translateY(-1px);
+}
+
 .token-chip {
     --mtrl-sys-color-secondary-container: rgb(var(--surface-container));
     --mtrl-sys-color-on-secondary-container: rgb(var(--primary));
@@ -152,6 +174,14 @@ m-button.m-btn-tiny::part(button) {
 .copy-btn {
     --mtrl-sys-color-secondary-container: rgb(var(--tertiary-dim));
     --mtrl-sys-color-on-secondary-container: rgb(var(--on-tertiary-container));
+}
+
+@media (max-width: 639px) {
+    #shareBtn::part(button) {
+        width: 40px;
+        min-width: 40px;
+        padding: 0;
+    }
 }
 
 .material-symbols-outlined {
@@ -163,6 +193,7 @@ m-button.m-btn-tiny::part(button) {
 .text-\[11px\] { --ms-size: 11px; }
 .text-\[16px\] { --ms-size: 16px; }
 .text-\[18px\] { --ms-size: 18px; }
+.text-sm { --ms-size: 0.875rem; }
 .text-base { --ms-size: 1rem; }
 .text-lg { --ms-size: 1.125rem; }
 .text-xl { --ms-size: 1.25rem; }

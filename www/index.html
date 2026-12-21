@@ -95,7 +95,7 @@
             <div id="tokenPasteSection" class="flex flex-col gap-2">
                 <p class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">2 · Paste &amp; verify</p>
                 <div class="flex gap-2 items-center">
-                    <input type="password" id="tokenInput" placeholder="github_pat_…" autocomplete="off" class="flex-1 min-w-0 bg-surface-container-highest border border-outline-variant/20 rounded-lg h-9 px-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/50 transition-shadow">
+                    <input type="password" id="tokenInput" placeholder="github_pat_…" autocomplete="off" class="flex-1 min-w-0 bg-surface-container-highest border border-outline-variant/20 rounded-lg h-10 px-3 pb-[2px] text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow">
                     <m-button type="button" id="tokenSaveBtn" onclick="saveToken()" variant="filled" size="s" class="shrink-0">
                         <span class="inline-flex items-center gap-2">
                             <span class="material-symbols-outlined text-[18px]">done_all</span>
@@ -123,7 +123,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <label for="modelInput" class="flex flex-col gap-1">
                     <span class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider ml-1">Device Model</span>
-                    <input type="text" id="modelInput" list="modelOptions" placeholder="Start typing your model..." autocomplete="off" class="w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg h-9 px-3 pr-7 text-sm text-on-surface focus-ring transition-shadow">
+                    <input type="text" id="modelInput" list="modelOptions" placeholder="Start typing your model..." autocomplete="off" class="w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg h-9 px-3 pb-[2px] pr-7 text-sm text-on-surface focus-ring transition-shadow">
                     <datalist id="modelOptions"></datalist>
                     <input type="hidden" id="profileInput" name="profile">
                     <input type="hidden" id="targetInput" name="target">
@@ -238,13 +238,13 @@
             <div id="buildProgress" class="w-full bg-surface-container-low rounded-xl p-4 flex-col gap-2.5 border border-outline-variant/10" style="display: none;">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
-                        <m-progress id="buildProgressSpinner" variant="circular" shape="wavy" thickness="thick" indeterminate size="28" aria-label="Build in progress" class="shrink-0"></m-progress>
+                        <m-progress id="buildProgressSpinner" variant="circular" shape="wavy" indeterminate size="28" aria-label="Build in progress" class="shrink-0"></m-progress>
                         <span id="buildProgressIcon" class="material-symbols-outlined text-primary text-xl shrink-0" aria-hidden="true" style="display: none;">progress_activity</span>
                         <span id="buildProgressLabel" class="font-headline font-bold text-sm text-on-surface truncate">Starting…</span>
                     </div>
                     <span id="buildProgressPct" class="font-mono text-xs text-on-surface-variant shrink-0">0%</span>
                 </div>
-                <m-progress id="buildProgressBar" variant="linear" shape="wavy" thickness="thick" value="0" aria-label="Build progress" class="w-full"></m-progress>
+                <m-progress id="buildProgressBar" variant="linear" shape="wavy" value="0" aria-label="Build progress" class="w-full"></m-progress>
                 <div class="flex items-center justify-between gap-3">
                     <span id="buildProgressDetail" class="text-[11px] text-on-surface-variant truncate">Waiting…</span>
                     <a id="buildProgressLink" href="#" target="_blank" class="text-[11px] text-primary hover:underline shrink-0">View on GitHub</a>
