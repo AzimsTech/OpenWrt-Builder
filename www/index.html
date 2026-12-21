@@ -10,8 +10,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
     
+    <link rel="stylesheet" href="assets/css/material.css">
     <link rel="stylesheet" href="assets/css/tailwind.css">
     <link rel="stylesheet" href="assets/css/styles.css">
+    <script type="module" src="assets/js/material.js"></script>
 </head>
 <body class="bg-background text-on-background font-body min-h-screen flex flex-col items-center">
 
@@ -20,12 +22,14 @@
             <h1 class="font-headline text-lg font-bold tracking-tight text-on-surface">Image Builder</h1>
         </div>
         <div class="flex gap-4">
-            <button id="tokenChip" onclick="setupToken()" type="button" title="GitHub token" class="m3-btn h-7 pl-2 pr-3 bg-surface-container text-primary rounded-full font-label text-[11px] font-bold tracking-wide flex items-center gap-1.5 border border-outline-variant/20">
-                <span id="tokenChipIcon" class="material-symbols-outlined text-base">key</span>
-                <img id="tokenChipAvatar" class="h-5 w-5 rounded-full object-cover" style="display: none;" alt="">
-                <span id="tokenChipLabel">Setup Token</span>
-                <span id="tokenChipDot" class="h-1.5 w-1.5 rounded-full bg-error" style="display: none;"></span>
-            </button>
+            <m-button id="tokenChip" onclick="setupToken()" type="button" title="GitHub token" aria-label="GitHub token" variant="tonal" size="xs" class="token-chip">
+                <span class="inline-flex items-center gap-1.5">
+                    <span id="tokenChipIcon" class="material-symbols-outlined text-base">key</span>
+                    <img id="tokenChipAvatar" class="h-5 w-5 rounded-full object-cover" style="display: none;" alt="">
+                    <span id="tokenChipLabel" class="font-label text-[11px] font-bold tracking-wide">Setup Token</span>
+                    <span id="tokenChipDot" class="h-1.5 w-1.5 rounded-full bg-error" style="display: none;"></span>
+                </span>
+            </m-button>
         </div>
     </header>
 
@@ -36,9 +40,9 @@
                 <h2 class="font-headline text-lg font-bold text-on-surface flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary">key</span> GitHub Token
                 </h2>
-                <button type="button" onclick="closeTokenModal()" class="m3-btn h-8 w-8 rounded-full bg-surface-container-highest flex items-center justify-center">
+                <m-button type="button" onclick="closeTokenModal()" variant="tonal" size="xs" shape="round" class="m-btn-icon" aria-label="Close">
                     <span class="material-symbols-outlined text-on-surface-variant text-xl">close</span>
-                </button>
+                </m-button>
             </div>
 
             <div id="tokenInfoBox" class="bg-surface-container rounded-xl p-3 flex flex-col gap-2 border border-outline-variant/10" style="display: none;">
@@ -50,12 +54,15 @@
                         <code id="tokenInfoMask" class="text-[11px] font-mono text-on-surface-variant"></code>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <a id="tokenEditLink" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" class="m3-btn h-7 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 border border-outline-variant/20">
+                        <a id="tokenEditLink" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" class="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide border border-outline-variant/20 hover:bg-surface-bright transition-colors">
                             <span class="material-symbols-outlined text-sm">edit</span> Edit
                         </a>
-                        <button type="button" onclick="clearToken()" class="m3-btn h-7 px-3 rounded-full bg-surface-container-highest text-on-surface-variant font-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 border border-outline-variant/20">
-                            <span class="material-symbols-outlined text-sm">delete_sweep</span> Clear
-                        </button>
+                        <m-button type="button" onclick="clearToken()" variant="tonal" size="xs" class="token-small-btn">
+                            <span class="inline-flex items-center gap-1">
+                                <span class="material-symbols-outlined text-sm">delete_sweep</span>
+                                <span class="font-label text-[10px] font-bold uppercase tracking-wide">Clear</span>
+                            </span>
+                        </m-button>
                     </div>
                 </div>
                 <p id="tokenInfoMeta" class="text-[11px] text-on-surface-variant"></p>
@@ -68,9 +75,12 @@
 
             <div id="tokenCreateSection" class="flex flex-col gap-2">
                 <p class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">1 · Create a token</p>
-                <button type="button" onclick="window.open('https://github.com/settings/personal-access-tokens/new?name=OpenWrt-Builder%20Image%20Builder&amp;description=Dispatch%20OpenWrt%20builds%20and%20read%20their%20results&amp;expires_in=30&amp;actions=write', '_blank')" class="m3-btn w-max h-9 px-4 bg-surface-container-highest text-on-surface rounded-full font-semibold text-sm flex items-center gap-2 border border-outline-variant/20">
-                    <span class="material-symbols-outlined text-[18px]">add_task</span> Create fine-grained token
-                </button>
+                <m-button type="button" onclick="window.open('https://github.com/settings/personal-access-tokens/new?name=OpenWrt-Builder%20Image%20Builder&amp;description=Dispatch%20OpenWrt%20builds%20and%20read%20their%20results&amp;expires_in=30&amp;actions=write', '_blank')" variant="tonal" size="s" class="w-max">
+                    <span class="inline-flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[18px]">add_task</span>
+                        <span class="font-semibold text-sm">Create fine-grained token</span>
+                    </span>
+                </m-button>
                 <p class="text-[11px] text-on-surface-variant flex flex-wrap items-center gap-1.5">
                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 bg-tertiary/15 text-tertiary font-label text-[9px] font-bold uppercase tracking-wider">
                         <span class="material-symbols-outlined text-[12px] leading-none">task_alt</span> Recommended
@@ -86,9 +96,12 @@
                 <p class="font-label text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">2 · Paste &amp; verify</p>
                 <div class="flex gap-2 items-center">
                     <input type="password" id="tokenInput" placeholder="github_pat_…" autocomplete="off" class="flex-1 min-w-0 bg-surface-container-highest border border-outline-variant/20 rounded-lg h-9 px-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/50 transition-shadow">
-                    <button type="button" id="tokenSaveBtn" onclick="saveToken()" class="m3-btn h-9 px-4 bg-primary text-on-primary rounded-full font-semibold text-sm flex items-center gap-2 shrink-0">
-                        <span class="material-symbols-outlined text-[18px]">done_all</span> Save &amp; Verify
-                    </button>
+                    <m-button type="button" id="tokenSaveBtn" onclick="saveToken()" variant="filled" size="s" class="shrink-0">
+                        <span class="inline-flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[18px]">done_all</span>
+                            <span class="font-semibold text-sm">Save &amp; Verify</span>
+                        </span>
+                    </m-button>
                 </div>
                 <p id="tokenStatus" class="text-sm font-bold min-h-[1.25rem]"></p>
             </div>
@@ -182,14 +195,18 @@
                 </section>
 
                 <div class="flex gap-2">
-                    <button type="button" onclick="location.href='config2uci/index.html'" class="m3-btn flex-1 h-9 px-3 rounded-full bg-surface-bright text-on-surface border border-outline-variant/20 flex items-center justify-center gap-2 group">
-                        <span class="material-symbols-outlined text-primary text-xl">code_blocks</span>
-                        <span class="font-semibold text-xs">UCI Converter</span>
-                    </button>
-                    <button type="button" onclick="openScriptEditor()" class="m3-btn flex-1 h-9 px-3 rounded-full bg-surface-bright text-on-surface border border-outline-variant/20 flex items-center justify-center gap-2 group">
-                        <span class="material-symbols-outlined text-primary text-xl">edit_note</span>
-                        <span class="font-semibold text-xs">Edit Script</span>
-                    </button>
+                    <m-button type="button" onclick="location.href='config2uci/index.html'" variant="outlined" size="s" class="m-btn-block flex-1">
+                        <span class="inline-flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary text-xl">code_blocks</span>
+                            <span class="font-semibold text-xs">UCI Converter</span>
+                        </span>
+                    </m-button>
+                    <m-button type="button" onclick="openScriptEditor()" variant="outlined" size="s" class="m-btn-block flex-1">
+                        <span class="inline-flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary text-xl">edit_note</span>
+                            <span class="font-semibold text-xs">Edit Script</span>
+                        </span>
+                    </m-button>
                 </div>
             </div>
         </div>
@@ -198,31 +215,36 @@
             <div id="shareURL" class="w-full bg-surface-container-highest border border-outline-variant/20 rounded-lg p-3 text-xs font-mono text-primary break-all" style="display: none;"></div>
         
             <div class="flex items-center gap-2 sm:gap-4 w-full md:w-auto justify-end">
-                <button type="button" onclick="generateShareURL()" class="m3-btn h-10 w-10 shrink-0 sm:w-auto sm:px-6 rounded-full bg-surface-container-highest text-on-surface font-semibold text-xs flex items-center justify-center gap-2 border border-outline-variant/10">
-                    <span class="material-symbols-outlined text-[18px]">share</span>
-                    <span class="hidden sm:inline">Share URL</span>
-                </button>                
-                <button type="button" id="copyBtn" onclick="copyShareURL()" style="display: none;" class="m3-btn h-10 min-w-[40px] px-3 shrink-0 sm:w-auto sm:px-6 rounded-full bg-tertiary-dim text-on-tertiary-container font-semibold text-xs flex items-center justify-center gap-2 border border-outline-variant/10">
-                    <span class="material-symbols-outlined text-[18px]">content_copy</span>
-                    <span class="hidden sm:inline">Copy URL</span>
-                </button>
-                <button type="submit" class="m3-btn h-10 px-4 sm:px-6 rounded-full bg-primary text-on-primary font-bold text-xs sm:text-sm flex items-center justify-center gap-2 sm:gap-2.5 shadow-[0_8px_24px_rgba(var(--primary) / 0.25)] whitespace-nowrap">
-                    <span class="material-symbols-outlined text-lg sm:text-xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
-                    <span>Run Build Workflow</span>
-                </button>
+                <m-button type="button" id="shareBtn" onclick="generateShareURL()" variant="tonal" size="s" class="shrink-0">
+                    <span class="inline-flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[18px]">share</span>
+                        <span class="hidden sm:inline font-semibold text-xs">Share URL</span>
+                    </span>
+                </m-button>                
+                <m-button type="button" id="copyBtn" onclick="copyShareURL()" style="display: none;" variant="tonal" size="s" class="copy-btn shrink-0">
+                    <span class="inline-flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[18px]">content_copy</span>
+                        <span class="hidden sm:inline font-semibold text-xs">Copy URL</span>
+                    </span>
+                </m-button>
+                <m-button type="submit" variant="filled" size="s" class="shrink-0">
+                    <span class="inline-flex items-center gap-2 sm:gap-2.5">
+                        <span class="material-symbols-outlined text-lg sm:text-xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+                        <span class="font-bold text-xs sm:text-sm whitespace-nowrap">Run Build Workflow</span>
+                    </span>
+                </m-button>
             </div>
 
             <div id="buildProgress" class="w-full bg-surface-container-low rounded-xl p-4 flex-col gap-2.5 border border-outline-variant/10" style="display: none;">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
-                        <span id="buildProgressIcon" class="material-symbols-outlined text-primary text-xl animate-spin">progress_activity</span>
+                        <m-progress id="buildProgressSpinner" variant="circular" shape="wavy" thickness="thick" indeterminate size="28" aria-label="Build in progress" class="shrink-0"></m-progress>
+                        <span id="buildProgressIcon" class="material-symbols-outlined text-primary text-xl shrink-0" aria-hidden="true" style="display: none;">progress_activity</span>
                         <span id="buildProgressLabel" class="font-headline font-bold text-sm text-on-surface truncate">Starting…</span>
                     </div>
                     <span id="buildProgressPct" class="font-mono text-xs text-on-surface-variant shrink-0">0%</span>
                 </div>
-                <div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
-                    <div id="buildProgressFill" class="h-full rounded-full bg-primary transition-all duration-500" style="width: 0%"></div>
-                </div>
+                <m-progress id="buildProgressBar" variant="linear" shape="wavy" thickness="thick" value="0" aria-label="Build progress" class="w-full"></m-progress>
                 <div class="flex items-center justify-between gap-3">
                     <span id="buildProgressDetail" class="text-[11px] text-on-surface-variant truncate">Waiting…</span>
                     <a id="buildProgressLink" href="#" target="_blank" class="text-[11px] text-primary hover:underline shrink-0">View on GitHub</a>
@@ -253,13 +275,15 @@
                     Edit Script: <span id="editorScriptName" class="text-primary hover:underline cursor-pointer"></span>
                 </h3>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="saveScriptEditor()" class="m3-btn h-8 px-4 rounded-full bg-primary text-on-primary font-bold text-xs flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">save</span>
-                        Save
-                    </button>
-                    <button type="button" onclick="closeScriptEditor()" class="m3-btn h-8 w-8 rounded-full bg-surface-container-highest flex items-center justify-center">
+                    <m-button type="button" onclick="saveScriptEditor()" variant="filled" size="xs">
+                        <span class="inline-flex items-center gap-2">
+                            <span class="material-symbols-outlined text-lg">save</span>
+                            <span class="font-bold text-xs">Save</span>
+                        </span>
+                    </m-button>
+                    <m-button type="button" onclick="closeScriptEditor()" variant="tonal" size="xs" shape="round" class="m-btn-icon" aria-label="Close">
                         <span class="material-symbols-outlined text-on-surface-variant text-xl">close</span>
-                    </button>
+                    </m-button>
                 </div>
             </div>
         </div>

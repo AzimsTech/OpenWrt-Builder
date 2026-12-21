@@ -608,12 +608,14 @@ function attachClearButton(el, options = {}) {
         }
     }
 
-    const btn = document.createElement("button");
-    btn.type = "button";
+    const btn = document.createElement("m-button");
+    btn.setAttribute("type", "button");
+    btn.setAttribute("variant", "text");
+    btn.setAttribute("size", "xs");
+    btn.setAttribute("shape", "round");
     btn.title = "Clear";
     btn.setAttribute("aria-label", "Clear");
-    btn.className = "m3-btn absolute right-1.5 " + (alignTop ? "top-1.5" : "top-1/2 -translate-y-1/2")
-        + " inline-flex items-center justify-center h-6 w-6 rounded-full text-on-surface-variant";
+    btn.className = "m-btn-clear absolute right-1.5 " + (alignTop ? "top-1.5" : "top-1/2 -translate-y-1/2");
     btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">close</span>';
     wrapper.appendChild(btn);
 
@@ -672,11 +674,14 @@ function initTokenInput(id, options = {}) {
     el.style.display = "none";
     el.tabIndex = -1;
 
-    const clearBtn = document.createElement("button");
-    clearBtn.type = "button";
+    const clearBtn = document.createElement("m-button");
+    clearBtn.setAttribute("type", "button");
+    clearBtn.setAttribute("variant", "text");
+    clearBtn.setAttribute("size", "xs");
+    clearBtn.setAttribute("shape", "round");
     clearBtn.title = "Clear";
     clearBtn.setAttribute("aria-label", "Clear");
-    clearBtn.className = "m3-btn absolute right-1.5 top-1.5 inline-flex items-center justify-center h-6 w-6 rounded-full text-on-surface-variant";
+    clearBtn.className = "m-btn-clear absolute right-1.5 top-1.5";
     clearBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">close</span>';
     clearBtn.addEventListener("mousedown", e => e.preventDefault());
     clearBtn.addEventListener("click", e => {
@@ -710,7 +715,7 @@ function initTokenInput(id, options = {}) {
             rm.type = "button";
             rm.textContent = "×";
             rm.title = "Remove";
-            rm.className = "m3-btn text-on-surface-variant text-sm leading-none px-0.5";
+            rm.className = "text-on-surface-variant text-sm leading-none px-0.5 rounded hover:bg-on-surface/10 transition-colors";
             rm.addEventListener("mousedown", e => e.preventDefault());
             rm.addEventListener("click", e => {
                 if (e.detail > 1) return; // 2nd+ click of a double-click must not remove another chip
@@ -1360,21 +1365,37 @@ function showBuildProgress(owner, repo, runId) {
 }
 
 function setProgressIcon(mode) {
+    const spinner = document.getElementById("buildProgressSpinner");
     const icon = document.getElementById("buildProgressIcon");
-    if (!icon) return;
-    icon.classList.remove("animate-spin", "text-primary", "text-tertiary", "text-error");
-    if (mode === "done") { icon.textContent = "check_circle"; icon.classList.add("text-tertiary"); }
-    else if (mode === "error") { icon.textContent = "error"; icon.classList.add("text-error"); }
-    else { icon.textContent = "progress_activity"; icon.classList.add("animate-spin", "text-primary"); }
+    if (spinner) spinner.hidden = mode !== "working";
+    if (icon) {
+        icon.style.display = mode === "working" ? "none" : "";
+        icon.classList.remove("text-primary", "text-tertiary", "text-error");
+        if (mode === "done") { icon.textContent = "check_circle"; icon.classList.add("text-tertiary"); }
+        else if (mode === "error") { icon.textContent = "error"; icon.classList.add("text-error"); }
+        else { icon.textContent = ""; icon.classList.add("text-primary"); }
+    }
+}
+
+function setProgressBarState(bar, state) {
+    if (!bar) return;
+    if (state === "error") {
+        bar.style.setProperty("--mtrl-sys-color-primary", "rgb(var(--error))");
+        bar.style.setProperty("--mtrl-sys-color-stop", "rgb(var(--error))");
+    } else {
+        bar.style.removeProperty("--mtrl-sys-color-primary");
+        bar.style.removeProperty("--mtrl-sys-color-stop");
+    }
+    // material caches theme colours until an observed theme attribute changes
+    bar.setAttribute("data-theme-mode", state === "error" ? "error" : "default");
 }
 
 function setProgress(pct, label, detail) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-    const fill = document.getElementById("buildProgressFill");
-    if (fill) {
-        fill.style.width = clamped + "%";
-        fill.classList.remove("bg-error");
-        fill.classList.add("bg-primary");
+    const bar = document.getElementById("buildProgressBar");
+    if (bar) {
+        bar.value = clamped;
+        setProgressBarState(bar, "working");
     }
     const labelEl = document.getElementById("buildProgressLabel");
     if (labelEl) labelEl.textContent = label;
@@ -1395,8 +1416,8 @@ function setProgressFailed(label, detail) {
     if (labelEl) labelEl.textContent = label;
     const detailEl = document.getElementById("buildProgressDetail");
     if (detailEl) detailEl.textContent = detail;
-    const fill = document.getElementById("buildProgressFill");
-    if (fill) { fill.classList.remove("bg-primary"); fill.classList.add("bg-error"); }
+    const bar = document.getElementById("buildProgressBar");
+    setProgressBarState(bar, "error");
     setProgressIcon("error");
 }
 
@@ -1529,13 +1550,13 @@ async function loadBuildResult(owner, repo) {
         filesBox.innerHTML = rows.map(f => {
             const isUpgradeImage = /(sysupgrade|combined)/i.test(f.file);
             const upgradeBtn = isUpgradeImage ? `
-                    <button type="button" data-sha="${f.sha256}" data-url="${f.url}" onclick="copyUpgradeCommand(this)" title="Copy upgrade command" class="m3-btn h-5 px-1.5 rounded-md border border-outline-variant/20 text-[10px] text-on-surface-variant">upgrade</button>` : "";
+                    <m-button type="button" variant="outlined" size="xs" data-sha="${f.sha256}" data-url="${f.url}" onclick="copyUpgradeCommand(this)" title="Copy upgrade command" class="m-btn-tiny">upgrade</m-button>` : "";
             return `
             <div class="flex items-center justify-between gap-2 bg-surface-container rounded-lg px-2.5 py-1.5 border border-outline-variant/10">
                 <a href="${f.url}" class="text-[11px] font-mono text-primary hover:underline truncate min-w-0">${f.file}</a>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <code title="${f.sha256}" class="text-[10px] font-mono text-on-surface-variant cursor-default">${f.sha256.slice(0, 16)}…</code>
-                    <button type="button" data-sha="${f.sha256}" onclick="copySha(this)" class="m3-btn h-5 px-1.5 rounded-md border border-outline-variant/20 text-[10px] text-on-surface-variant">copy</button>${upgradeBtn}
+                    <m-button type="button" variant="outlined" size="xs" data-sha="${f.sha256}" onclick="copySha(this)" class="m-btn-tiny">copy</m-button>${upgradeBtn}
                 </div>
             </div>`;
         }).join("");

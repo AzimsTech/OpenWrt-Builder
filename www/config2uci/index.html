@@ -8,17 +8,21 @@
     
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="../assets/css/material.css">
     <link rel="stylesheet" href="../assets/css/tailwind.css">
     <link rel="stylesheet" href="../assets/css/styles.css">
+    <script type="module" src="../assets/js/material.js"></script>
 </head>
 <body class="bg-background text-on-background font-body min-h-screen flex flex-col items-center">
 
     <header class="w-full max-w-[1200px] flex items-center px-4 py-2 mt-3 rounded-xl bg-surface-container-low shadow-[0_4px_40px_rgba(var(--primary) / 0.08)]">
         <div class="flex items-center gap-2">
-            <button onclick="location.href='../index.html'" class="m3-btn h-7 px-3 bg-surface-container text-primary rounded-full font-label text-[11px] font-bold tracking-wide uppercase flex items-center gap-1.5 border border-outline-variant/20">
-                <span class="material-symbols-outlined text-base">arrow_back</span>
-                Back
-            </button>
+            <m-button onclick="location.href='../index.html'" variant="tonal" size="xs">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base">arrow_back</span>
+                    <span class="font-label text-[11px] font-bold tracking-wide uppercase">Back</span>
+                </span>
+            </m-button>
             <h1 class="font-headline text-lg font-bold tracking-tight text-on-surface">Config to UCI Converter</h1>
         </div>
     </header>
@@ -48,10 +52,12 @@
         </div>
         
         <div class="flex justify-center mt-1 pb-4 pt-2">
-            <button onclick="convertToUci()" class="m3-btn h-10 px-6 rounded-full bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-sm flex items-center gap-2.5 shadow-[0_8px_24px_rgba(var(--primary) / 0.25)]">
-                <span class="material-symbols-outlined text-xl">transform</span>
-                Convert Configuration
-            </button>
+            <m-button onclick="convertToUci()" variant="filled" size="s">
+                <span class="inline-flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-xl">transform</span>
+                    <span class="font-bold text-sm">Convert Configuration</span>
+                </span>
+            </m-button>
         </div>
     </main>
 
