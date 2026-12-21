@@ -171,6 +171,13 @@ m-button.m-btn-tiny::part(text) {
     --mtrl-sys-color-on-secondary-container: rgb(var(--primary));
 }
 
+/* Scale the M3 wavy spec uniformly: linear stroke 3px = 0.75 × 4dp. */
+#buildProgressBar {
+    --mtrl-progress-wave-amplitude: 2.25px;
+    --mtrl-progress-wave-wavelength: 30px;
+    --mtrl-progress-wave-indeterminate-wavelength: 15px;
+}
+
 [hidden] {
     display: none !important;
 }

@@ -305,13 +305,13 @@
             <div id="buildProgress" class="w-full bg-surface-container-low rounded-xl p-4 flex-col gap-2.5 border border-outline-variant/10" style="display: none;">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
-                        <m-progress id="buildProgressSpinner" variant="circular" shape="wavy" indeterminate size="28" aria-label="Build in progress" class="shrink-0"></m-progress>
+                        <m-progress id="buildProgressSpinner" variant="circular" shape="wavy" indeterminate size="24" thickness="2" aria-label="Build in progress" class="shrink-0"></m-progress>
                         <span id="buildProgressIcon" class="material-symbols-outlined text-primary text-xl shrink-0" aria-hidden="true" style="display: none;">progress_activity</span>
                         <span id="buildProgressLabel" class="font-headline font-bold text-sm text-on-surface truncate">Starting…</span>
                     </div>
                     <span id="buildProgressPct" class="font-mono text-xs text-on-surface-variant shrink-0">0%</span>
                 </div>
-                <m-progress id="buildProgressBar" variant="linear" shape="wavy" value="0" aria-label="Build progress" class="w-full"></m-progress>
+                <m-progress id="buildProgressBar" variant="linear" shape="wavy" value="0" size="24" thickness="3" aria-label="Build progress" class="w-full"></m-progress>
                 <div class="flex items-center justify-between gap-3">
                     <span id="buildProgressDetail" class="text-[11px] text-on-surface-variant truncate">Waiting…</span>
                     <a id="buildProgressLink" href="#" target="_blank" class="text-[11px] text-primary hover:underline shrink-0">View on GitHub</a>
