@@ -1,12 +1,17 @@
 {
   "private": true,
   "scripts": {
-    "build": "tailwindcss -i src/tailwind-input.css -o www/assets/css/tailwind.css --minify",
+    "build": "npm run build:material && tailwindcss -i src/tailwind-input.css -o www/assets/css/tailwind.css --minify",
+    "build:material": "node scripts/build-material.mjs",
     "manifest": "node scripts/generate-manifest.mjs",
-    "dev": "node scripts/generate-manifest.mjs && tailwindcss -i src/tailwind-input.css -o www/assets/css/tailwind.css --watch"
+    "dev": "node scripts/generate-manifest.mjs && npm run build:material && tailwindcss -i src/tailwind-input.css -o www/assets/css/tailwind.css --watch"
   },
   "devDependencies": {
-    "tailwindcss": "^4.3.1",
-    "@tailwindcss/cli": "^4.3.1"
+    "@tailwindcss/cli": "^4.3.1",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.1"
+  },
+  "dependencies": {
+    "material": "^3.20.2"
   }
 }
