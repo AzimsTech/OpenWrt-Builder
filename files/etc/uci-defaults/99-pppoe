@@ -9,28 +9,38 @@
 set -x
 exec > /tmp/uci-defaults.log 2>&1
 
+# Keep the owut-attended copy of this script up to date.
+# This runs before the zonename guard so upgrades still refresh the copy.
+if [ -x /usr/bin/owut ] && [ -f /etc/config/attendedsysupgrade ] &&
+    uci -q get attendedsysupgrade.owut >/dev/null 2>&1 &&
+    [ -f /etc/uci-defaults/99-pppoe ]; then
+    mkdir -p /etc/owut.d
+    cp /etc/uci-defaults/99-pppoe /etc/owut.d/99-pppoe
+    uci set attendedsysupgrade.owut.init_script='/etc/owut.d/99-pppoe'
+    uci commit attendedsysupgrade
+fi
+
 # checks: ensure scripts don't overwrite custom settings
 [ "$(uci -q get system.@system[0].zonename)" = "Asia/Kuala_Lumpur" ] && exit 0
 
 lan_ip='10.0.0.1'
-ssh_pubkey="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJYRBSrVfATzI36Zmb33egc9B9QqVfG7Xa1U2iMFEC1Q azimstech@CometLake-PC"
 
-# ssh public key
-if [ -n "$ssh_pubkey" ]; then
-  mkdir -p /etc/dropbear
-  echo "$ssh_pubkey" >> /etc/dropbear/authorized_keys
+# /etc/config/footstrap (optional)
+if [ -f /etc/config/footstrap ]; then
+    uci set footstrap.settings.density='compact'
+    uci commit footstrap
 fi
 
-# /etc/config/footstrap
-uci set footstrap.settings.density='compact'
-uci commit footstrap
-uci set luci.main.mediaurlbase='/luci-static/footstrap' # Use footstrap theme
+if [ -d /www/luci-static/footstrap ]; then
+    uci set luci.main.mediaurlbase='/luci-static/footstrap' # Use footstrap theme
+    uci commit luci
+fi
 
 # /etc/config/system
 uci set system.@system[0].hostname='OpenWrt'
 uci set system.@system[0].zonename='Asia/Kuala_Lumpur'
 uci set system.@system[0].timezone='<+08>-8'
-uci del system.ntp.server
+uci -q delete system.ntp.server || true
 uci add_list system.ntp.server='202.185.190.216' # uci add_list system.ntp.server='ntp1.sirim.my'
 uci add_list system.ntp.server='202.185.190.217' # uci add_list system.ntp.server='ntp2.sirim.my'
 uci commit system
@@ -39,9 +49,11 @@ uci commit system
 uci set network.globals.packet_steering='2' # set packet steering to "Enabled (all CPUs)"
 uci set network.globals.steering_flows='128' # set Steering flows (RPS): "128 (suggested)"
 # uci -q delete network.globals.ula_prefix # testing
-. /etc/openwrt_release 2>/dev/null
+if [ -f /etc/openwrt_release ]; then
+    . /etc/openwrt_release
+fi
 
-uci -q delete network.lan.ipaddr
+uci -q delete network.lan.ipaddr || true
 
 major=${DISTRIB_RELEASE%%.*}
 
@@ -53,7 +65,6 @@ else
     uci set network.lan.netmask='255.255.255.0'
 fi
 uci set network.lan.ip6assign='64'
-uci set network.lan.hostname="`uci get system.@system[0].hostname`"
 
 # uci del network.lan.ip6class
 # uci add_list network.lan.ip6class='local'
@@ -70,13 +81,12 @@ uci set network.wan.device='wan.500'
 uci set network.wan.ipv6='1'
 uci set network.wan.peerdns='0'
 
-uci -q delete network.wan.dns
+uci -q delete network.wan.dns || true
 uci add_list network.wan.dns="1.1.1.1"
 uci add_list network.wan.dns="8.8.8.8"
-uci set network.wan.peerdns='0'
 
 uci set network.wan6.device='@wan'
-uci -q delete network.wan6.dns
+uci -q delete network.wan6.dns || true
 uci add_list network.wan6.dns="2606:4700:4700::1111"
 uci add_list network.wan6.dns="2001:4860:4860::8888"
 uci set network.wan6.peerdns='0'
@@ -91,7 +101,7 @@ uci set network.wan6.multipath='off'
 uci commit network
 
 # Determine which radio serves 2.4GHz vs 5GHz
-band2g=$( [ "$(uci get wireless.radio0.band)" = "2g" ] && echo 0 || echo 1 )
+band2g=$([ "$(uci get wireless.radio0.band)" = "2g" ] && echo 0 || echo 1)
 band5g=$((1 - band2g))
 
 # /etc/config/wireless
@@ -120,12 +130,13 @@ uci set wireless.@wifi-iface[$band5g].wds='1'
 uci set wireless.@wifi-iface[$band5g].wpa_group_rekey='86400'
 # uci set wireless.@wifi-iface[$band5g].multicast_to_unicast_all='1'
 uci commit wireless
-wifi reload
 
 # /etc/config/dhcp
 # uci del dhcp.lan.ra_slaac
 # uci set dhcp.lan.ra_preference='medium'
-uci add_list dhcp.@dnsmasq[0].rebind_domain='dns.msftncsi.com' # whitelist dns.msftncsi.com (Windows Network Connectivity Status Indicator)
+uci -q delete dhcp.@dnsmasq[0].rebind_domain || true
+# whitelist dns.msftncsi.com (Windows Network Connectivity Status Indicator)
+uci add_list dhcp.@dnsmasq[0].rebind_domain='dns.msftncsi.com'
 uci commit dhcp
 
 # /etc/config/firewall
@@ -134,23 +145,16 @@ uci commit dhcp
 # uci set 'firewall.@defaults[0].flow_offloading_hw=1'
 # uci commit firewall
 
-# /etc/config/adblock
-uci del adblock.global.adb_feed
-uci add_list adblock.global.adb_feed='oisd_small'
-uci set adblock.global.adb_dnsflush='1'
-uci set adblock.global.adb_trigger='wan'
-uci commit adblock
-
-# /etc/owut.d/
-# presistent uci-defaults script for owut attended sysupgrade 
-# https://openwrt.org/docs/guide-user/installation/sysupgrade.owut#persistent_uci-defaults
-mkdir -p /etc/owut.d/
-SCRIPT=$(echo /rom/etc/uci-defaults/99-*)
-cp "$SCRIPT" /etc/owut.d/
-uci set "attendedsysupgrade.owut.init_script=/etc/owut.d/${SCRIPT##*/}"
+# /etc/config/adblock (optional)
+if [ -f /etc/config/adblock ]; then
+    uci -q delete adblock.global.adb_feed || true
+    uci add_list adblock.global.adb_feed='oisd_small'
+    uci set adblock.global.adb_dnsflush='1'
+    uci set adblock.global.adb_trigger='wan'
+    uci commit adblock
+fi
 
 uci commit
-/etc/init.d/firewall restart
 
 # Check LED state on startup — wait for NTP before trusting `date`
 cat > /etc/rc.local << 'EOF'
@@ -161,7 +165,7 @@ cat > /etc/rc.local << 'EOF'
     sleep 30
     hour=$(date +%H | sed 's/^0//')
     : "${hour:=0}"
-    
+
     if [ "$hour" -lt 7 ] || [ "$hour" -ge 23 ]; then
         echo 0 > /sys/class/leds/blue:status/brightness
     fi
@@ -171,30 +175,28 @@ exit 0
 EOF
 
 # scheduled tasks
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
+sed -i '/^# BEGIN 99-pppoe$/,/^# END 99-pppoe$/d' /etc/crontabs/root
+[ -z "$(tail -c 1 /etc/crontabs/root 2>/dev/null)" ] || echo >> /etc/crontabs/root
 cat >> /etc/crontabs/root << 'EOF'
+# BEGIN 99-pppoe
 # update the adblock feeds every morning at 4 o'clock
-00 04 * * * /etc/init.d/adblock reload
+0 4 * * * [ -x /etc/init.d/adblock ] && /etc/init.d/adblock reload
 
 # improve stability
-00 19 * * * sync && echo 3 > /proc/sys/vm/drop_caches
+0 19 * * * sync && echo 3 > /proc/sys/vm/drop_caches
 
-# Turn off blue LED at 11:00 PM every day 
-0 23 * * * echo 0 > /sys/class/leds/blue:status/brightness 
+# Turn off blue LED at 11:00 PM every day
+0 23 * * * [ -e /sys/class/leds/blue:status/brightness ] && echo 0 > /sys/class/leds/blue:status/brightness
 
-# Turn on blue LED at 7:00 AM every day 
-0 7 * * * echo 1 > /sys/class/leds/blue:status/brightness
+# Turn on blue LED at 7:00 AM every day
+0 7 * * * [ -e /sys/class/leds/blue:status/brightness ] && { max=$(cat /sys/class/leds/blue:status/max_brightness 2>/dev/null); case "$max" in ''|*[!0-9]*|0) max=1 ;; esac; echo "$max" > /sys/class/leds/blue:status/brightness; }
+# END 99-pppoe
 EOF
 
-/etc/init.d/cron reload
-
 # silence the apk cheatsheet below the banner
+mkdir -p /etc/profile.d
 touch /etc/profile.d/apk-cheatsheet.hush
-
-# static leases
-# uci add dhcp host
-# uci set dhcp.@host[-1].name='tizentube'
-# uci add_list dhcp.@host[-1].mac='F0:70:4F:68:33:96'
-# uci commit dhcp
-# service dnsmasq restart
 
 echo "All done!"
