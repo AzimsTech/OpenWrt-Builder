@@ -171,6 +171,80 @@ m-button.m-btn-tiny::part(text) {
     --mtrl-sys-color-on-secondary-container: rgb(var(--primary));
 }
 
+[hidden] {
+    display: none !important;
+}
+
+/* Token modal controls */
+m-button.token-icon-btn::part(button) {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+m-button.token-icon-btn-sm::part(button) {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+m-button.token-text-btn::part(button) {
+    min-width: 0;
+}
+
+m-button.token-close-btn,
+m-button.token-eye-btn {
+    --mtrl-button-text-color: rgb(var(--on-surface-variant));
+}
+
+m-button.token-confirm-cancel {
+    --mtrl-button-text-color: rgb(var(--on-error-container));
+}
+
+m-button.token-reverify-btn {
+    --mtrl-button-text-color: rgb(var(--primary));
+}
+
+m-button.token-danger-btn {
+    --mtrl-button-text-color: rgb(var(--error));
+}
+
+m-button.token-reverify-btn::part(button) {
+    height: 32px;
+    padding: 0 12px;
+}
+
+m-button.token-filled-btn::part(button) {
+    padding: 0 24px;
+}
+
+m-button.token-danger-btn::part(button) {
+    padding: 0 16px;
+}
+
+m-button.token-cancel-btn::part(button) {
+    padding: 0 20px;
+}
+
+m-button.token-confirm-remove::part(button) {
+    padding: 0 14px;
+}
+
+m-button.token-error-filled {
+    --mtrl-sys-color-primary: rgb(var(--error));
+    --mtrl-sys-color-on-primary: rgb(var(--on-error));
+}
+
+.animate-spin-icon {
+    animation: token-spin 0.8s linear infinite;
+}
+
+@keyframes token-spin {
+    to { transform: rotate(360deg); }
+}
+
 .copy-btn {
     --mtrl-sys-color-secondary-container: rgb(var(--tertiary-dim));
     --mtrl-sys-color-on-secondary-container: rgb(var(--on-tertiary-container));

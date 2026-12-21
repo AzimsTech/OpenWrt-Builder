@@ -1618,15 +1618,16 @@ function getToken() {
 }
 
 function maskToken(token) {
-    return token.length > 12 ? `${token.slice(0, 4)}…${token.slice(-4)}` : "••••";
+    return token.length > 12 ? `${token.slice(0, 4)}••••••••${token.slice(-4)}` : "••••";
 }
 
 function setTokenStatus(kind, msg) {
     const el = document.getElementById("tokenStatus");
     if (!el) return;
     el.textContent = msg || "";
+    el.hidden = !msg;
     const tone = kind === "error" ? "text-error" : kind === "success" ? "text-tertiary" : "text-on-surface-variant";
-    el.className = `text-sm font-bold min-h-[1.25rem] ${tone}`;
+    el.className = `text-[12px] font-medium ${tone}`;
 }
 
 function tokenExpiryState(info) {
@@ -1638,26 +1639,40 @@ function tokenExpiryState(info) {
     return "ok";
 }
 
+async function checkRepoScope(headers, owner, repo) {
+    try {
+        const res = await fetch("https://api.github.com/user/repos?per_page=100&visibility=private&affiliation=owner,collaborator,organization_member", { headers });
+        if (!res.ok) return null;
+        const repos = await res.json().catch(() => null);
+        if (!Array.isArray(repos)) return null;
+        const target = `${owner}/${repo}`.toLowerCase();
+        return repos.some(r => r && typeof r.full_name === "string" && r.full_name.toLowerCase() !== target);
+    } catch (e) {
+        return null;
+    }
+}
+
 async function verifyToken(token) {
     const headers = apiHeaders(token);
+    const noAccess = (reason, checks = { actionsWrite: false }) => ({ ok: false, reason, checks });
     let res;
     try {
         res = await fetch("https://api.github.com/user", { headers });
     } catch (e) {
-        return { ok: false, reason: "Could not reach api.github.com — check your connection." };
+        return noAccess("Could not reach api.github.com — check your connection.");
     }
-    if (res.status === 401) return { ok: false, reason: "GitHub rejected this token (401). Check for extra spaces or create a new one." };
+    if (res.status === 401) return noAccess("GitHub rejected this token (401). Check for extra spaces or create a new one.");
     if (res.status === 403) {
         const remaining = res.headers.get("x-ratelimit-remaining");
-        return { ok: false, reason: remaining === "0" ? "GitHub API rate limit hit — wait a minute and try again." : "GitHub refused the request (403) — the token lacks permission." };
+        return noAccess(remaining === "0" ? "GitHub API rate limit hit — wait a minute and try again." : "GitHub refused the request (403) — the token lacks permission.");
     }
-    if (!res.ok) return { ok: false, reason: `GitHub responded with ${res.status}. Try again.` };
+    if (!res.ok) return noAccess(`GitHub responded with ${res.status}. Try again.`);
 
     const user = await res.json().catch(() => ({}));
     // Classic PATs return an x-oauth-scopes header; fine-grained PATs do not.
     // Only fine-grained tokens are supported.
     if (res.headers.get("x-oauth-scopes") !== null) {
-        return { ok: false, reason: "Classic tokens are no longer supported. Create a fine-grained token with Actions: Read & write." };
+        return noAccess("Classic tokens are no longer supported. Create a fine-grained token with Actions: read & write.");
     }
     const expiresRaw = res.headers.get("x-oauth-token-expiration");
     let expires = null;
@@ -1667,17 +1682,150 @@ async function verifyToken(token) {
     }
 
     const { owner, repo } = await fetchRepo();
-    let wfRes;
-    try {
-        wfRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows`, { headers });
-    } catch (e) {
-        return { ok: false, reason: "Could not reach api.github.com — check your connection." };
-    }
-    if (wfRes.status === 404) return { ok: false, reason: `This token cannot see ${owner}/${repo} — limit it to this repository.` };
-    if (wfRes.status === 403) return { ok: false, reason: `Token has no Actions access to ${owner}/${repo} (needs Actions: Read & write).` };
-    if (!wfRes.ok) return { ok: false, reason: `Could not verify Actions access (${wfRes.status}).` };
 
-    return { ok: true, login: user.login || "GitHub user", avatar_url: user.avatar_url || null, scopes: [], expires, fineGrained: true };
+    // Fine-grained PAT permissions are not exposed by the API, and read endpoints
+    // can succeed on public repos without permission. Probe the dispatch endpoint
+    // without a ref: 422 means permission passed validation, while 403/404 means
+    // the token cannot dispatch workflows. No workflow can run without a ref.
+    let dispatchRes;
+    try {
+        dispatchRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/build.yml/dispatches`, {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({})
+        });
+    } catch (e) {
+        return noAccess("Could not reach api.github.com — check your connection.");
+    }
+    if (dispatchRes.status === 401) return noAccess("GitHub rejected this token (401). Check for extra spaces or create a new one.");
+    if (dispatchRes.status === 403) {
+        const remaining = dispatchRes.headers.get("x-ratelimit-remaining");
+        if (remaining === "0") return noAccess("GitHub API rate limit hit — wait a minute and try again.");
+        return noAccess(`Token lacks Actions: read & write access to ${owner}/${repo}.`);
+    }
+    if (dispatchRes.status === 404) return noAccess(`Token cannot access ${owner}/${repo} or its build workflow.`);
+    if (dispatchRes.status !== 422) return noAccess(`Unexpected response while checking Actions access (${dispatchRes.status}).`);
+
+    // GitHub does not expose a token's Repository access setting directly.
+    // Fine-grained tokens always have read-only access to public repos, so
+    // other private repos are the reliable signal of broad repository access.
+    const repoAccessWarning = (await checkRepoScope(headers, owner, repo)) === true;
+
+    return {
+        ok: true,
+        login: user.login || "GitHub user",
+        avatar_url: user.avatar_url || null,
+        scopes: [],
+        expires,
+        fineGrained: true,
+        checks: { actionsWrite: true, metadataRead: true, repoAccessWarning }
+    };
+}
+
+function tokenInitials(name) {
+    const s = (name || "GitHub").trim();
+    const caps = s.match(/[A-Z]/g);
+    if (caps && caps.length >= 2) return caps.slice(0, 2).join("");
+    const parts = s.split(/[\s_-]+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return s.slice(0, 2).toUpperCase();
+}
+
+function setTokenBadge(tone, text) {
+    const badge = document.getElementById("tokenVerifyBadge");
+    const icon = document.getElementById("tokenVerifyBadgeIcon");
+    const label = document.getElementById("tokenVerifyBadgeText");
+    if (!badge) return;
+    const tones = {
+        ok: "bg-tertiary/15 text-tertiary",
+        error: "bg-error/15 text-error",
+        neutral: "bg-surface-container text-on-surface-variant"
+    };
+    badge.className = `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium shrink-0 ${tones[tone] || tones.neutral}`;
+    if (icon) {
+        icon.textContent = tone === "ok" ? "check_circle" : tone === "error" ? "error" : "help";
+        icon.style.fontVariationSettings = tone === "neutral" ? "'FILL' 0" : "'FILL' 1";
+    }
+    if (label) label.textContent = text;
+}
+
+function setAccessChip(id, verified, okTitle, failedTitle) {
+    const chip = document.getElementById(id);
+    if (!chip) return;
+    const dot = document.getElementById(id + "Dot");
+    const ok = verified === true;
+    const failed = verified === false;
+    chip.className = `inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-medium ${
+        ok ? "border-outline-variant text-on-surface"
+            : failed ? "border-error/30 text-error"
+                : "border-outline-variant/60 text-on-surface-variant"
+    }`;
+    chip.title = ok ? okTitle : failed ? failedTitle : "Not checked yet - run Re-verify";
+    if (dot) dot.className = `w-1.5 h-1.5 rounded-full ${ok ? "bg-tertiary" : failed ? "bg-error" : "bg-outline"}`;
+}
+
+function renderTokenChecks(checks) {
+    const c = checks || {};
+    setAccessChip("tokenCheckActionsWrite", c.actionsWrite,
+        "Verified: token can read and dispatch workflows",
+        "Token cannot read & write Actions");
+    setAccessChip("tokenCheckMetadata", c.metadataRead,
+        "Verified: token can read repository metadata",
+        "Metadata: read is required for repository access");
+}
+
+function showTokenWarn(tone, msg) {
+    const warn = document.getElementById("tokenWarn");
+    const text = document.getElementById("tokenWarnText");
+    if (!warn || !text) return;
+    warn.style.display = "flex";
+    warn.className = `items-center gap-2 rounded-2xl px-4 py-3 text-[13px] font-medium ${tone === "error" ? "bg-error-container text-on-error-container" : "bg-error/10 text-error"}`;
+    text.textContent = msg;
+}
+
+function hideTokenWarn() {
+    const warn = document.getElementById("tokenWarn");
+    if (warn) warn.style.display = "none";
+}
+
+function resetTokenVisibility() {
+    const input = document.getElementById("tokenInput");
+    const icon = document.getElementById("tokenVisibilityIcon");
+    const btn = document.getElementById("tokenVisibilityBtn");
+    if (input) input.type = "password";
+    if (icon) icon.textContent = "visibility";
+    if (btn) btn.setAttribute("aria-label", "Show token");
+}
+
+function showTokenEdit(allowCancel) {
+    const connected = document.getElementById("tokenConnectedView");
+    const edit = document.getElementById("tokenEditView");
+    const cancel = document.getElementById("tokenCancelBtn");
+    const confirmBar = document.getElementById("removeConfirmBar");
+    const footer = document.getElementById("tokenConnectedFooter");
+    if (connected) connected.hidden = true;
+    if (edit) edit.hidden = false;
+    if (cancel) cancel.hidden = !allowCancel;
+    if (confirmBar) confirmBar.hidden = true;
+    if (footer) footer.hidden = false;
+    const input = document.getElementById("tokenInput");
+    if (input) input.value = "";
+    resetTokenVisibility();
+    const overlay = document.getElementById("tokenOverlay");
+    if (input && overlay && overlay.style.display !== "none") {
+        setTimeout(() => { if (!edit || !edit.hidden) input.focus(); }, 50);
+    }
+}
+
+function showTokenConnected() {
+    const connected = document.getElementById("tokenConnectedView");
+    const edit = document.getElementById("tokenEditView");
+    const confirmBar = document.getElementById("removeConfirmBar");
+    const footer = document.getElementById("tokenConnectedFooter");
+    if (connected) connected.hidden = false;
+    if (edit) edit.hidden = true;
+    if (confirmBar) confirmBar.hidden = true;
+    if (footer) footer.hidden = false;
 }
 
 function updateTokenUI() {
@@ -1707,16 +1855,16 @@ function updateTokenUI() {
     if (chipIcon) chipIcon.style.display = avatarUrl ? "none" : "";
 
     const infoAvatar = document.getElementById("tokenInfoAvatar");
-    const infoIcon = document.getElementById("tokenInfoIcon");
-    if (infoAvatar && infoIcon) {
+    const infoInitials = document.getElementById("tokenInfoInitials");
+    if (infoAvatar && infoInitials) {
         if (avatarUrl) {
             infoAvatar.src = avatarUrl;
             infoAvatar.style.display = "block";
-            infoIcon.style.display = "none";
+            infoInitials.style.display = "none";
         } else {
             infoAvatar.removeAttribute("src");
             infoAvatar.style.display = "none";
-            infoIcon.style.display = "";
+            infoInitials.style.display = "flex";
         }
     }
 
@@ -1729,83 +1877,179 @@ function updateTokenUI() {
         dot.title = !info ? "No token saved" : state === "expired" ? "Token expired" : "Token saved";
     }
 
-    const infoBox = document.getElementById("tokenInfoBox");
-    if (infoBox) {
-        if (info) {
-            infoBox.style.display = "flex";
-            document.getElementById("tokenInfoLogin").textContent = info.login || "Token saved";
-            document.getElementById("tokenInfoMask").textContent = maskToken(info.token);
-            const editLink = document.getElementById("tokenEditLink");
-            if (editLink) editLink.href = "https://github.com/settings/personal-access-tokens";
-            const bits = [];
-            bits.push("Actions access verified");
-            if (info.saved_at) bits.push("Saved " + new Date(info.saved_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }));
-            document.getElementById("tokenInfoMeta").textContent = bits.join(" · ");
-        } else {
-            infoBox.style.display = "none";
+    if (info) {
+        const login = info.login || "Token saved";
+        const loginEl = document.getElementById("tokenInfoLogin");
+        if (loginEl) loginEl.textContent = login;
+        if (infoInitials) infoInitials.textContent = tokenInitials(login);
+        const maskEl = document.getElementById("tokenInfoMask");
+        if (maskEl) maskEl.textContent = maskToken(info.token);
+        const metaEl = document.getElementById("tokenInfoMeta");
+        if (metaEl) {
+            const saved = info.saved_at ? new Date(info.saved_at) : null;
+            metaEl.textContent = saved && !isNaN(saved.getTime())
+                ? "Saved " + saved.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                : "Saved locally";
         }
-    }
-
-    const warn = document.getElementById("tokenWarn");
-    if (warn) {
+        const checks = info.checks || null;
+        renderTokenChecks(state === "expired" ? { actionsWrite: false } : checks);
         if (state === "expired") {
-            warn.style.display = "flex";
-            warn.className = "items-center gap-2 rounded-lg px-3 py-2 text-xs border bg-error/10 border-error/30 text-error";
-            document.getElementById("tokenWarnText").textContent = "This token has expired — create a new one below.";
-        } else if (state === "soon") {
-            warn.style.display = "flex";
-            warn.className = "items-center gap-2 rounded-lg px-3 py-2 text-xs border bg-tertiary/10 border-tertiary/30 text-tertiary";
-            document.getElementById("tokenWarnText").textContent = "This token expires on " + new Date(info.expires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + ".";
+            setTokenBadge("error", "Token expired");
+        } else if (checks && checks.actionsWrite === false) {
+            setTokenBadge("error", "Access issue");
+        } else if (checks && checks.actionsWrite === true) {
+            setTokenBadge("ok", "Token verified");
         } else {
-            warn.style.display = "none";
+            setTokenBadge("neutral", "Not re-checked");
         }
     }
 
-    // Hide the create/paste steps when a valid token is already saved
+    if (state === "expired") {
+        showTokenWarn("error", "This token has expired — replace it to keep building.");
+    } else {
+        const warnings = [];
+        if (state === "soon") {
+            const exp = new Date(info.expires).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+            warnings.push("This token expires on " + exp + ".");
+        }
+        const checks = info && info.checks;
+        if (checks && checks.repoAccessWarning) {
+            const repoName = (document.getElementById("tokenRepoName") || {}).textContent || "this repo";
+            warnings.push(`This token can access other private repositories. Set Repository access to Only select repositories → ${repoName}.`);
+        }
+        if (warnings.length) {
+            showTokenWarn("warn", warnings.join(" "));
+        } else {
+            hideTokenWarn();
+        }
+    }
+
+    // Show the edit form when no token is saved or the saved one has expired.
     const needSetup = !info || state === "expired";
-    ["tokenCreateSection", "tokenPasteSection"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = needSetup ? "flex" : "none";
-    });
+    if (needSetup) {
+        showTokenEdit(!!info);
+        if (state === "expired") setTokenStatus("error", "This token has expired — replace it with a new one.");
+    } else {
+        showTokenConnected();
+    }
 }
 
 function setupToken() {
-    document.getElementById("tokenOverlay").style.display = "flex";
-    const input = document.getElementById("tokenInput");
-    input.value = "";
+    const overlay = document.getElementById("tokenOverlay");
+    if (overlay) overlay.style.display = "flex";
     setTokenStatus("info", "");
     updateTokenUI();
-    setTimeout(() => input.focus(), 50);
 }
 
 function closeTokenModal() {
     document.getElementById("tokenOverlay").style.display = "none";
 }
 
+function startTokenReplace() {
+    setTokenStatus("info", "");
+    showTokenEdit(true);
+}
+
+function cancelTokenEdit() {
+    if (readStoredToken()) {
+        setTokenStatus("info", "");
+        showTokenConnected();
+    } else {
+        closeTokenModal();
+    }
+}
+
+function startTokenRemove() {
+    const footer = document.getElementById("tokenConnectedFooter");
+    const bar = document.getElementById("removeConfirmBar");
+    if (footer) footer.hidden = true;
+    if (bar) bar.hidden = false;
+}
+
+function cancelTokenRemove() {
+    const footer = document.getElementById("tokenConnectedFooter");
+    const bar = document.getElementById("removeConfirmBar");
+    if (bar) bar.hidden = true;
+    if (footer) footer.hidden = false;
+}
+
+function confirmTokenRemove() {
+    localStorage.removeItem(TOKEN_KEY);
+    const bar = document.getElementById("removeConfirmBar");
+    if (bar) bar.hidden = true;
+    setTokenStatus("info", "Token cleared. Add a new token to continue.");
+    updateTokenUI();
+}
+
+function toggleTokenVisibility() {
+    const input = document.getElementById("tokenInput");
+    const icon = document.getElementById("tokenVisibilityIcon");
+    const btn = document.getElementById("tokenVisibilityBtn");
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    if (icon) icon.textContent = show ? "visibility_off" : "visibility";
+    if (btn) btn.setAttribute("aria-label", show ? "Hide token" : "Show token");
+}
+
+async function reverifyToken() {
+    const info = readStoredToken();
+    if (!info || !info.token) return;
+    const btn = document.getElementById("tokenReverifyBtn");
+    const icon = document.getElementById("tokenReverifyIcon");
+    const label = document.getElementById("tokenReverifyLabel");
+    if (btn) btn.disabled = true;
+    if (icon) icon.classList.add("animate-spin-icon");
+    if (label) label.textContent = "Checking…";
+
+    const result = await verifyToken(info.token);
+
+    if (btn) btn.disabled = false;
+    if (icon) icon.classList.remove("animate-spin-icon");
+    if (label) label.textContent = "Re-verify";
+
+    if (!result.ok) {
+        renderTokenChecks(result.checks);
+        setTokenBadge("error", "Verification failed");
+        showTokenWarn("error", result.reason || "Could not verify this token.");
+        return;
+    }
+
+    writeStoredToken({
+        ...info,
+        login: result.login,
+        avatar: result.avatar_url,
+        scopes: result.scopes,
+        fineGrained: result.fineGrained,
+        expires: result.expires,
+        checks: result.checks
+    });
+    updateTokenUI();
+    setTokenBadge("ok", "Verified just now");
+}
+
 function openTokenError(msg) {
     setupToken();
+    showTokenEdit(!!readStoredToken());
     setTokenStatus("error", msg);
-    // the saved token is rejected even though it doesn't look expired — reveal the paste form
-    ["tokenCreateSection", "tokenPasteSection"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = "flex";
-    });
     const input = document.getElementById("tokenInput");
     if (input) input.focus();
 }
 
-async function saveToken() {
+async function saveToken(event) {
+    if (event && event.preventDefault) event.preventDefault();
     const input = document.getElementById("tokenInput");
     const btn = document.getElementById("tokenSaveBtn");
+    if (!input) return;
     const token = (input.value || "").trim();
 
     if (!token) return setTokenStatus("error", "Paste a token first.");
     if (!/^github_pat_/.test(token)) return setTokenStatus("error", "Doesn't look like a fine-grained token (expected github_pat_…).");
 
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     setTokenStatus("info", "Verifying with GitHub…");
     const result = await verifyToken(token);
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
 
     if (!result.ok) {
         setTokenStatus("error", result.reason);
@@ -1819,18 +2063,15 @@ async function saveToken() {
         avatar: result.avatar_url,
         scopes: result.scopes,
         fineGrained: result.fineGrained,
-        expires: result.expires
+        expires: result.expires,
+        checks: result.checks
     });
     input.value = "";
-    setTokenStatus("success", `Verified as ${result.login} — token saved.`);
+    setTokenStatus("success", `Verified as ${result.login} - token saved.`);
     updateTokenUI();
-    setTimeout(closeTokenModal, 1200);
-}
-
-function clearToken() {
-    localStorage.removeItem(TOKEN_KEY);
-    setTokenStatus("info", "Token cleared.");
-    updateTokenUI();
+    if (!(result.checks && result.checks.repoAccessWarning)) {
+        setTimeout(closeTokenModal, 1200);
+    }
 }
 
 document.addEventListener("keydown", e => {
