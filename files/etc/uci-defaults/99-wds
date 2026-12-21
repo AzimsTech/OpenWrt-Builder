@@ -9,6 +9,17 @@
 set -x
 exec > /tmp/uci-defaults.log 2>&1
 
+# Keep the owut-attended copy of this script up to date.
+# This runs before the zonename guard so upgrades still refresh the copy.
+if [ -x /usr/bin/owut ] && [ -f /etc/config/attendedsysupgrade ] &&
+    uci -q get attendedsysupgrade.owut >/dev/null 2>&1 &&
+    [ -f /etc/uci-defaults/99-wds ]; then
+    mkdir -p /etc/owut.d
+    cp /etc/uci-defaults/99-wds /etc/owut.d/99-wds
+    uci set attendedsysupgrade.owut.init_script='/etc/owut.d/99-wds'
+    uci commit attendedsysupgrade
+fi
+
 # checks: ensure scripts don't overwrite custom settings
 [ "$(uci -q get system.@system[0].zonename)" = "Asia/Kuala_Lumpur" ] && exit 0
 
@@ -21,17 +32,23 @@ if [ -n "$ssh_pubkey" ]; then
   echo "$ssh_pubkey" >> /etc/dropbear/authorized_keys
 fi
 
-# /etc/config/footstrap
-uci set footstrap.settings.density='compact'
-uci commit footstrap
-uci set luci.main.mediaurlbase='/luci-static/footstrap' # Use footstrap theme
+# /etc/config/footstrap (optional)
+if [ -f /etc/config/footstrap ]; then
+    uci set footstrap.settings.density='compact'
+    uci commit footstrap
+fi
+
+if [ -d /www/luci-static/footstrap ]; then
+    uci set luci.main.mediaurlbase='/luci-static/footstrap' # Use footstrap theme
+    uci commit luci
+fi
 
 # /etc/config/system
 uci set system.@system[0].hostname='OpenWrt-STA'
 uci set system.@system[0].timezone='<+08>-8'
 uci set system.@system[0].zonename='Asia/Kuala_Lumpur'
 uci set system.ntp=timeserver
-uci del system.ntp.server
+uci -q delete system.ntp.server || true
 uci add_list system.ntp.server='ntp1.sirim.my'
 uci add_list system.ntp.server='ntp2.sirim.my'
 
@@ -45,18 +62,19 @@ uci set system.@led[0]=led
 uci set system.@led[0].sysfs='orange:power'
 uci set system.@led[0].trigger='netdev'
 uci set system.@led[0].dev='phy0-sta0'
-uci del system.@led[0].mode
+uci -q delete system.@led[0].mode || true
 uci add_list system.@led[0].mode='link'
 uci set system.@led[1]=led
 uci set system.@led[1].sysfs='white:power'
 uci set system.@led[1].trigger='default-on'
-service led restart
 
 # /etc/config/network
-sed -i "/option ula_prefix/s/^/# /" /etc/config/network # comment out ULA prefix
-. /etc/openwrt_release 2>/dev/null
+sed -i "/^[[:space:]]*option ula_prefix/s/^/# /" /etc/config/network # comment out ULA prefix
+if [ -f /etc/openwrt_release ]; then
+    . /etc/openwrt_release
+fi
 
-uci -q delete network.lan.ipaddr
+uci -q delete network.lan.ipaddr || true
 
 major=${DISTRIB_RELEASE%%.*}
 
@@ -69,10 +87,11 @@ else
 fi
 gateway=$(echo $lan_ip | sed 's/\.[0-9]*$/\.1/') # Extract network and set gateway to .1
 uci set network.lan.gateway="$gateway"
+uci -q delete network.lan.dns || true
 uci add_list network.lan.dns="$gateway"
 uci set network.lan.multipath='off'
-uci del network.wan
-uci del network.wan6
+uci -q delete network.wan || true
+uci -q delete network.wan6 || true
 
 # /etc/config/dhcp
 uci set dhcp.lan.ignore='1'
@@ -81,7 +100,7 @@ uci set dhcp.lan.dhcpv6='disabled'
 uci set dhcp.lan.ra='disabled'
 
 # Determine which radio serves 2.4GHz vs 5GHz
-band2g=$( [ "$(uci get wireless.radio0.band)" = "2g" ] && echo 0 || echo 1 )
+band2g=$([ "$(uci get wireless.radio0.band)" = "2g" ] && echo 0 || echo 1)
 band5g=$((1 - band2g))
 
 # Common settings for both bands
@@ -98,40 +117,34 @@ for band in $band2g $band5g; do
 done
 
 # Remove default 2.4GHz AP config
-uci del wireless.default_radio${band2g}
+uci -q delete wireless.default_radio${band2g} || true
 
 # Band-specific settings
 uci set wireless.@wifi-device[$band5g].channels='36 40 44 48 149 153 157 161 165'
 uci set wireless.@wifi-iface[$band5g].wds='1'
 
 # Auto restart network on WDS disconnect script
-cat >> /etc/rc.local << 'EOF'
+cat > /etc/rc.local << 'EOF'
 # Put your custom commands here that should be executed once
 # the system init finished. By default this file does nothing.
 
 {
-sleep 30
-logread -f | while read -r line; do
-    case "$line" in
-        *"netifd: Network device 'phy0-sta0' link is down"*)
-            /etc/init.d/network restart
-            ;;
-    esac
-done
+    sleep 30
+    logread -f | while read -r line; do
+        case "$line" in
+            *"netifd: Network device 'phy0-sta0' link is down"*)
+                /etc/init.d/network restart
+                ;;
+        esac
+    done
 } &
 
 exit 0
 EOF
 
-# presistent uci-defaults script for owut attended sysupgrade 
-# https://openwrt.org/docs/guide-user/installation/sysupgrade.owut#persistent_uci-defaults
-mkdir -p /etc/owut.d/
-SCRIPT=$(echo /rom/etc/uci-defaults/99-*)
-cp "$SCRIPT" /etc/owut.d/
-uci set "attendedsysupgrade.owut.init_script=/etc/owut.d/${SCRIPT##*/}"
-
 # silence the apk cheatsheet below the banner
+mkdir -p /etc/profile.d
 touch /etc/profile.d/apk-cheatsheet.hush
 
 uci commit
-echo "All done!" 
+echo "All done!"
