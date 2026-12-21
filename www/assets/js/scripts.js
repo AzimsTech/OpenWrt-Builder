@@ -1499,25 +1499,49 @@ async function trackBuildRun(owner, repo, runId, token) {
     if (!finished) buildProgressTimer = setInterval(tick, 10000);
 }
 
+function copyTextFallback(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    ta.remove();
+}
+
+async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return;
+        } catch (e) { /* fall through to legacy path */ }
+    }
+    copyTextFallback(text);
+}
+
+function showCopied(btn) {
+    if (!btn) return;
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent.trim();
+    btn.textContent = "copied";
+    clearTimeout(btn._copiedTimer);
+    btn._copiedTimer = setTimeout(() => {
+        btn.textContent = btn.dataset.label;
+    }, 2000);
+}
+
 async function copySha(btn) {
-    try {
-        await navigator.clipboard.writeText(btn.dataset.sha || "");
-        const prev = btn.textContent;
-        btn.textContent = "copied";
-        setTimeout(() => { btn.textContent = prev; }, 1500);
-    } catch (e) { /* clipboard unavailable */ }
+    showCopied(btn);
+    await copyText(btn.dataset.sha || "");
 }
 
 async function copyUpgradeCommand(btn) {
     const url = btn.dataset.url || "";
     const hash = btn.dataset.sha || "";
     const cmd = `U="${url}"; H="${hash}"; F=/tmp/fw.bin; wget -O "$F" "$U" && echo "$H  $F" | sha256sum -c - && sysupgrade -v "$F"`;
-    try {
-        await navigator.clipboard.writeText(cmd);
-        const prev = btn.textContent;
-        btn.textContent = "copied";
-        setTimeout(() => { btn.textContent = prev; }, 1500);
-    } catch (e) { /* clipboard unavailable */ }
+    showCopied(btn);
+    await copyText(cmd);
 }
 
 async function loadBuildResult(owner, repo) {
@@ -1556,7 +1580,7 @@ async function loadBuildResult(owner, repo) {
                 <a href="${f.url}" class="text-[11px] font-mono text-primary hover:underline truncate min-w-0">${f.file}</a>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <code title="${f.sha256}" class="text-[10px] font-mono text-on-surface-variant cursor-default">${f.sha256.slice(0, 16)}…</code>
-                    <m-button type="button" variant="outlined" size="xs" data-sha="${f.sha256}" onclick="copySha(this)" class="m-btn-tiny">copy</m-button>${upgradeBtn}
+                    <m-button type="button" variant="outlined" size="xs" data-sha="${f.sha256}" onclick="copySha(this)" title="Copy SHA-256" class="m-btn-tiny">sha256</m-button>${upgradeBtn}
                 </div>
             </div>`;
         }).join("");
