@@ -171,6 +171,37 @@ m-button.m-btn-tiny::part(text) {
     --mtrl-sys-color-on-secondary-container: rgb(var(--primary));
 }
 
+/* M3 input chips for tokenized package/service fields.
+   Uniformly rescaled from the M3 spec (32dp input chip) to the original
+   chip height: 11px * (1.25 / 0.875) line-height + 4px padding + 2px border
+   = 152/7px (~21.71px); (152/7) / 32 = 19/28 = 0.678571x. */
+m-chips.token-chips {
+    --token-chip-scale: 0.6785714;
+    --token-chip-fill: rgb(var(--primary) / 0.10);
+    --token-chip-outline: rgb(var(--primary) / 0.25);
+}
+
+m-chips.token-chips,
+m-chips.token-chips::part(chips),
+m-chips.token-chips::part(container) {
+    display: contents;
+}
+
+m-chips.token-chips::part(chip) {
+    zoom: var(--token-chip-scale);
+    min-width: 0;
+    background-color: var(--token-chip-fill);
+    outline-color: var(--token-chip-outline);
+    font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", "Courier New", monospace;
+    font-size: calc(11px / var(--token-chip-scale)); /* original 11px label glyph size inside the scaled chip */
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+m-chips.token-chips::part(label) {
+    min-width: 0;
+}
+
 /* Scale the M3 wavy spec uniformly: linear stroke 3px = 0.75 × 4dp. */
 #buildProgressBar {
     --mtrl-progress-wave-amplitude: 2.25px;

@@ -647,7 +647,7 @@ function initTokenInput(id, options = {}) {
 
     const box = document.createElement("div");
     box.className = "flex-1 w-full bg-surface-container-highest border border-outline-variant/10 rounded-lg p-2 text-sm text-on-surface min-h-[64px] flex flex-wrap gap-1.5 cursor-text focus-ring transition-shadow";
-    box.style.alignItems = "flex-start";
+    box.style.alignItems = "center";
     box.style.alignContent = "flex-start";
     box.classList.add("relative");
     box.style.paddingRight = "1.75rem";
@@ -655,7 +655,7 @@ function initTokenInput(id, options = {}) {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "flex-1 min-w-[90px] h-5 bg-transparent outline-none border-none text-sm text-on-surface placeholder:text-outline";
-    input.style.alignSelf = "flex-start";
+    input.style.alignSelf = "center";
     input.placeholder = el.placeholder || "";
     const originalPlaceholder = input.placeholder;
     input.setAttribute("autocomplete", "off");
@@ -694,39 +694,62 @@ function initTokenInput(id, options = {}) {
     box.appendChild(clearBtn);
 
     const protoDesc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value");
-    let backing = protoDesc.get.call(el);
+    const uniqueTokens = text => {
+        const seen = new Set();
+        return String(text ?? "").split(/\s+/).filter(token => {
+            if (!token || seen.has(token)) return false;
+            seen.add(token);
+            return true;
+        });
+    };
+    let backing = uniqueTokens(protoDesc.get.call(el)).join(" ");
 
     const tokens = () => backing.split(/\s+/).filter(Boolean);
+    const chipsLabel = options.label || "Selected items";
+    let chipsHost = null;
+
+    function tintExcludedChips(host) {
+        const root = host.shadowRoot;
+        if (!root) return;
+        root.querySelectorAll(".mtrl-chip").forEach(chipEl => {
+            if (!(chipEl.dataset.value || "").startsWith("-")) return;
+            chipEl.style.setProperty("--mtrl-chip-label-color", "rgb(var(--error))");
+            chipEl.style.setProperty("--mtrl-chip-trailing-color", "rgb(var(--error))");
+            chipEl.style.setProperty("--token-chip-fill", "rgb(var(--error) / 0.10)");
+            chipEl.style.setProperty("--token-chip-outline", "rgb(var(--error) / 0.45)");
+        });
+    }
 
     function render() {
-        box.querySelectorAll("[data-chip]").forEach(n => n.remove());
-        const hasTokens = tokens().length > 0;
+        if (chipsHost) {
+            chipsHost.remove();
+            chipsHost = null;
+        }
+        const list = tokens();
+        const hasTokens = list.length > 0;
         input.placeholder = hasTokens ? "" : originalPlaceholder;
-        tokens().forEach(token => {
-            const excluded = token.startsWith("-");
-            const chip = document.createElement("span");
-            chip.dataset.chip = "1";
-            chip.className = "inline-flex items-center gap-1 font-mono text-[11px] py-[2px] pl-1.5 pr-1 rounded-md border whitespace-nowrap " + (excluded ? "border-error/30 bg-error/10 text-on-surface-variant" : "border-primary/25 bg-primary/10 text-on-surface-variant");
-            chip.style.alignSelf = "flex-start";
-            chip.style.userSelect = "none";
-            const label = document.createElement("span");
-            label.textContent = token;
-            const rm = document.createElement("button");
-            rm.type = "button";
-            rm.textContent = "×";
-            rm.title = "Remove";
-            rm.className = "text-on-surface-variant text-sm leading-none px-0.5 rounded hover:bg-on-surface/10 transition-colors";
-            rm.addEventListener("mousedown", e => e.preventDefault());
-            rm.addEventListener("click", e => {
-                if (e.detail > 1) return; // 2nd+ click of a double-click must not remove another chip
-                e.stopPropagation();
+        if (hasTokens) {
+            chipsHost = document.createElement("m-chips");
+            chipsHost.className = "token-chips";
+            chipsHost.setAttribute("aria-label", chipsLabel);
+            list.forEach(token => {
+                const chip = document.createElement("m-chip");
+                chip.setAttribute("variant", "input");
+                chip.setAttribute("selectable", "false");
+                chip.setAttribute("value", token);
+                chip.setAttribute("remove-label", `Remove ${token}`);
+                chip.textContent = token;
+                chipsHost.appendChild(chip);
+            });
+            chipsHost.addEventListener("remove", e => {
+                const token = e.detail?.chipValue;
+                if (token === undefined) return;
                 removeToken(token);
                 input.focus();
             });
-            chip.appendChild(label);
-            chip.appendChild(rm);
-            box.insertBefore(chip, input);
-        });
+            box.insertBefore(chipsHost, input);
+            tintExcludedChips(chipsHost);
+        }
         clearBtn.style.display = hasTokens ? "inline-flex" : "none";
     }
 
@@ -737,17 +760,19 @@ function initTokenInput(id, options = {}) {
     }
 
     function addTokens(text) {
-        const parts = String(text).split(/\s+/).filter(Boolean);
+        const next = new Set(tokens());
+        const parts = String(text).split(/\s+/).filter(token => {
+            if (!token || next.has(token)) return false;
+            next.add(token);
+            return true;
+        });
         if (!parts.length) return;
-        backing = (backing ? backing + " " + parts.join(" ") : parts.join(" "));
+        backing = [...next].join(" ");
         sync();
     }
 
     function removeToken(token) {
-        const list = tokens();
-        const idx = list.indexOf(token);
-        if (idx !== -1) list.splice(idx, 1);
-        backing = list.join(" ");
+        backing = tokens().filter(t => t !== token).join(" ");
         render();
         el.dispatchEvent(new Event("input", { bubbles: true }));
     }
@@ -884,7 +909,7 @@ function initTokenInput(id, options = {}) {
 
     Object.defineProperty(el, "value", {
         get() { return backing; },
-        set(v) { backing = String(v ?? "").split(/\s+/).filter(Boolean).join(" "); render(); },
+        set(v) { backing = uniqueTokens(v).join(" "); render(); },
         configurable: true
     });
 
@@ -1141,8 +1166,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     initCustomSelect("versionInput");
     initCustomSelect("scriptsInput");
     initCustomCombobox("modelInput");
-    initTokenInput("packagesInput", { autocomplete: true });
-    initTokenInput("disabled_servicesInput");
+    initTokenInput("packagesInput", { autocomplete: true, label: "Selected packages" });
+    initTokenInput("disabled_servicesInput", { label: "Disabled services" });
     attachClearButton(document.getElementById("modelInput"));
     attachClearButton(document.getElementById("customScriptInput"), { align: "top" });
 
